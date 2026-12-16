@@ -39,6 +39,22 @@
   margin-bottom: layout.$spacing-05;
 }
 
+.fieldGroup {
+  margin-bottom: 1rem;
+}
+
+.customTemplateSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+}
+
+.templateNameInput {
+  margin-top: 0.25rem;
+}
+
 .buttonSet {
   :global(.cds--btn) {
     width: 50%;

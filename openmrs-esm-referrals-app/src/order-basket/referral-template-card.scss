@@ -1,0 +1,53 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/type';
+
+.templateCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: layout.$spacing-04 layout.$spacing-04 0 layout.$spacing-04;
+  border: 1px solid var(--cds-border-subtle-01, colors.$gray-20);
+  background-color: var(--cds-layer-01, colors.$gray-10);
+  margin-bottom: layout.$spacing-03;
+}
+
+.headerRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: layout.$spacing-03;
+  margin-bottom: layout.$spacing-03;
+}
+
+.templateTitle {
+  @include type.type-style('heading-compact-02');
+  color: var(--cds-text-primary, colors.$gray-100);
+  margin: 0;
+  word-break: break-word;
+}
+
+.tagGroup {
+  display: flex;
+  align-items: center;
+  gap: layout.$spacing-02;
+  flex-shrink: 0;
+}
+
+.deleteButton {
+  min-height: 1.5rem;
+}
+
+.actionsRow {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: layout.$spacing-02;
+  border-top: 1px solid var(--cds-border-subtle-01, colors.$gray-20);
+  margin: 0 calc(-1 * #{layout.$spacing-04});
+  padding: layout.$spacing-01 layout.$spacing-02;
+}
+
+.actionBtn {
+  @include type.type-style('body-compact-01');
+}

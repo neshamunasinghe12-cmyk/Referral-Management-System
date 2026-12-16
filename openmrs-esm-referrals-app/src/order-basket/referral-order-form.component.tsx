@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   ButtonSet,
+  Checkbox,
   ComboBox,
   Form,
+  InlineNotification,
   Select,
   SelectItem,
   Stack,
@@ -25,10 +27,12 @@ import {
   useReferralLocations,
   useReferralProviders,
 } from '../resources/referral-providers.resource';
+import { type ReferralTemplate, saveCustomReferralTemplate } from '../resources/referral-templates.resource';
 import styles from './referral-order-form.scss';
 
 export interface ReferralOrderFormProps {
   patient: fhir.Patient;
+  initialTemplate?: ReferralTemplate | null;
   initialOrder?: OrderBasketItem | null;
   initialVisit?: OrderBasketItem['visit'];
   onSaveOrderToBasket: (order: ReferralOrderBasketItem) => void;
@@ -37,6 +41,7 @@ export interface ReferralOrderFormProps {
 
 export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   patient,
+  initialTemplate,
   initialOrder,
   initialVisit = null,
   onSaveOrderToBasket,
@@ -50,35 +55,70 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   const { locations, isLoading: isLoadingLocations } = useReferralLocations();
 
   const [selectedLocationUuid, setSelectedLocationUuid] = useState<string>(
-    existing?.destinationLocationUuid || existing?.destinationDepartmentUuid || '',
+    initialTemplate?.defaultDepartmentUuid ||
+      existing?.destinationLocationUuid ||
+      existing?.destinationDepartmentUuid ||
+      '',
   );
-  const [urgency, setUrgency] = useState<OrderUrgency>((initialOrder?.urgency as OrderUrgency) || 'ROUTINE');
+  const [urgency, setUrgency] = useState<OrderUrgency>(
+    initialTemplate?.defaultUrgency || (initialOrder?.urgency as OrderUrgency) || 'ROUTINE',
+  );
   const [scheduledDate, setScheduledDate] = useState<Date | null>(
     initialOrder?.scheduledDate ? new Date(initialOrder.scheduledDate) : null,
   );
   const [clinicalReason, setClinicalReason] = useState<string>(existing?.orderReasonNonCoded || '');
-  const [clinicalNotes, setClinicalNotes] = useState<string>(initialOrder?.instructions || '');
+  const [clinicalNotes, setClinicalNotes] = useState<string>(
+    initialOrder?.instructions || initialTemplate?.clinicalNotesTemplate || '',
+  );
+
+  const [saveAsTemplate, setSaveAsTemplate] = useState<boolean>(false);
+  const [templateName, setTemplateName] = useState<string>(
+    initialTemplate && initialTemplate.id !== 'blank-referral' ? `${initialTemplate.name} (Custom)` : '',
+  );
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [saveTemplateError, setSaveTemplateError] = useState<string>('');
+  const [departmentWarning, setDepartmentWarning] = useState<string>('');
 
   useEffect(() => {
-    if (locations.length === 0 || selectedLocationUuid) {
+    if (locations.length === 0) {
       return;
     }
 
-    if (existing?.destinationDepartmentName) {
-      const matched = locations.find(
-        (loc) => getLocationLabel(loc).toLowerCase() === existing.destinationDepartmentName!.toLowerCase(),
-      );
+    if (selectedLocationUuid) {
+      if (locations.some((loc) => loc.uuid === selectedLocationUuid)) {
+        setDepartmentWarning('');
+      }
+      return;
+    }
+
+    const preferredDepartment = initialTemplate?.defaultDepartmentName || existing?.destinationDepartmentName;
+    if (preferredDepartment) {
+      const matched = locations.find((loc) => getLocationLabel(loc).toLowerCase() === preferredDepartment.toLowerCase());
       if (matched) {
+        setDepartmentWarning('');
         setSelectedLocationUuid(matched.uuid);
         return;
       }
+      setDepartmentWarning(
+        t(
+          'missingDepartmentWarning',
+          'Department "{{department}}" is not configured in this hospital. Please choose a receiving department.',
+          { department: preferredDepartment },
+        ),
+      );
     }
 
     const fallback = locations.find((loc) => getLocationLabel(loc) === 'Outpatient Clinic') || locations[0];
     if (fallback) {
       setSelectedLocationUuid(fallback.uuid);
     }
-  }, [locations, selectedLocationUuid, existing?.destinationDepartmentName]);
+  }, [
+    locations,
+    selectedLocationUuid,
+    initialTemplate?.defaultDepartmentName,
+    existing?.destinationDepartmentName,
+    t,
+  ]);
 
   const selectedLocation = useMemo(
     () => locations.find((loc) => loc.uuid === selectedLocationUuid) ?? null,
@@ -132,6 +172,10 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
     submitted && urgency === 'ON_SCHEDULED_DATE' && !scheduledDate
       ? t('scheduledDateRequired', 'Scheduled date is required')
       : '';
+  const templateNameError =
+    submitted && saveAsTemplate && !templateName.trim()
+      ? t('templateNameRequired', 'Please enter a name for your custom template.')
+      : '';
 
   const handleUrgencyChange = useCallback((value: OrderUrgency) => {
     setUrgency(value);
@@ -146,9 +190,10 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   }, []);
 
   const handleSubmit = useCallback(
-    (e: React.FormEvent) => {
+    async (e: React.FormEvent) => {
       e.preventDefault();
       setSubmitted(true);
+      setSaveTemplateError('');
 
       if (!selectedLocationUuid || !selectedProvider || !clinicalReason.trim()) {
         return;
@@ -156,6 +201,32 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
       if (urgency === 'ON_SCHEDULED_DATE' && !scheduledDate) {
         return;
+      }
+
+      if (saveAsTemplate && !templateName.trim()) {
+        return;
+      }
+
+      if (saveAsTemplate && templateName.trim()) {
+        try {
+          setIsSubmitting(true);
+          await saveCustomReferralTemplate({
+            name: templateName.trim(),
+            description: `Custom protocol for ${departmentName}`,
+            specialty: departmentName,
+            defaultUrgency: urgency,
+            defaultDepartmentName: departmentName,
+            defaultDepartmentUuid: selectedLocationUuid,
+            clinicalNotesTemplate: clinicalNotes,
+          });
+        } catch {
+          setSaveTemplateError(
+            t('saveTemplateFailed', 'Failed to save custom template to database. Please try again.'),
+          );
+          setIsSubmitting(false);
+          return;
+        }
+        setIsSubmitting(false);
       }
 
       const providerLabel = getProviderLabel(selectedProvider);
@@ -168,7 +239,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
         type: REFERRAL_ORDER_TYPE,
         display: summaryDisplay,
         concept: {
-          uuid: initialOrder?.concept?.uuid || REFERRAL_ORDER_TYPE_UUID,
+          uuid: initialTemplate?.conceptUuid || initialOrder?.concept?.uuid || REFERRAL_ORDER_TYPE_UUID,
           display: summaryDisplay,
         },
         urgency,
@@ -196,11 +267,15 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
       scheduledDate,
       selectedProvider,
       referringDoctorName,
+      saveAsTemplate,
+      templateName,
       existing?._basketId,
       existing?.visit,
       initialVisit,
+      initialTemplate,
       initialOrder,
       onSaveOrderToBasket,
+      t,
     ],
   );
 
@@ -214,6 +289,26 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             {patient?.birthDate ? `DOB: ${patient.birthDate}` : ''}
           </p>
         </div>
+
+        {saveTemplateError && (
+          <InlineNotification
+            kind="error"
+            title={t('saveTemplateErrorTitle', 'Template error')}
+            subtitle={saveTemplateError}
+            lowContrast
+            className={styles.fieldGroup}
+          />
+        )}
+
+        {departmentWarning && (
+          <InlineNotification
+            kind="warning"
+            title={t('departmentUnavailable', 'Department unavailable')}
+            subtitle={departmentWarning}
+            lowContrast
+            className={styles.fieldGroup}
+          />
+        )}
 
         <Stack gap={5}>
           <Select
@@ -312,6 +407,28 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             onChange={(e) => setClinicalNotes(e.target.value)}
             helperText={t('notesHelper', 'Specific findings, attached reports, and questions for specialist.')}
           />
+
+          <div className={styles.customTemplateSection}>
+            <Checkbox
+              id="save-as-template-checkbox"
+              labelText={t('saveAsTemplate', 'Save as template')}
+              checked={saveAsTemplate}
+              onChange={(_, { checked }) => setSaveAsTemplate(checked)}
+            />
+
+            {saveAsTemplate && (
+              <TextInput
+                id="custom-template-name"
+                className={styles.templateNameInput}
+                labelText={t('customTemplateName', 'Template Name *')}
+                placeholder="e.g. Rapid Outpatient Follow-Up"
+                value={templateName}
+                invalid={Boolean(templateNameError)}
+                invalidText={templateNameError}
+                onChange={(e) => setTemplateName(e.target.value)}
+              />
+            )}
+          </div>
         </Stack>
       </div>
 
@@ -320,8 +437,8 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
           {t('discard', 'Discard')}
         </Button>
 
-        <Button className={styles.button} kind="primary" size="xl" type="submit">
-          {t('saveOrder', 'Save order')}
+        <Button className={styles.button} kind="primary" size="xl" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? t('saving', 'Saving...') : t('saveOrder', 'Save order')}
         </Button>
       </ButtonSet>
     </Form>
