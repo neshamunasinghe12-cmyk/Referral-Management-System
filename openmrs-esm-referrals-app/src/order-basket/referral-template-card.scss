@@ -22,8 +22,8 @@
 }
 
 .templateTitle {
-  @include type.type-style('heading-compact-02');
-  color: colors.$gray-100;
+  @include type.type-style('heading-compact-01');
+  color: colors.$gray-70;
   margin: 0;
   word-break: break-word;
 }
