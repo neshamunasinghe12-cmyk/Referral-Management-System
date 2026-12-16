@@ -1,5 +1,5 @@
-import React, { useCallback } from 'react';
-import { Button } from '@carbon/react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Button, ContentSwitcher, Search, Switch } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftIcon, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import {
@@ -12,7 +12,16 @@ import {
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
 } from '../resources/referral-order-post-data';
+import { useReferralLocations } from '../resources/referral-providers.resource';
+import {
+  createReferralOrderFromTemplate,
+  deleteCustomReferralTemplate,
+  getAvailableReferralTemplates,
+  type ReferralTemplate,
+  useCustomReferralTemplates,
+} from '../resources/referral-templates.resource';
 import ReferralOrderForm from './referral-order-form.component';
+import ReferralTemplateCard from './referral-template-card.component';
 import styles from './add-referral-order.workspace.scss';
 
 export interface AddReferralOrderWorkspaceParams {
@@ -49,6 +58,45 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
     prepReferralOrderPostData,
   );
 
+  // View state: 'templates' or 'form'
+  const [activeView, setActiveView] = useState<'templates' | 'form'>(order ? 'form' : 'templates');
+  const [selectedTemplate, setSelectedTemplate] = useState<ReferralTemplate | null>(null);
+
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'custom' | 'standard'>('all');
+
+  const { locations } = useReferralLocations();
+  const { customTemplates: savedCustomTemplates, mutate: mutateCustomTemplates } = useCustomReferralTemplates();
+
+  const templates = useMemo(() => {
+    return getAvailableReferralTemplates(searchQuery, categoryFilter, locations, savedCustomTemplates);
+  }, [searchQuery, categoryFilter, locations, savedCustomTemplates]);
+
+  const customTemplates = useMemo(() => templates.filter((t) => t.isCustom), [templates]);
+  const standardTemplates = useMemo(() => templates.filter((t) => !t.isCustom), [templates]);
+
+  // 1-Click "Add to basket" from template card
+  const handleDirectAddToBasket = useCallback(
+    (template: ReferralTemplate) => {
+      const orderItem = createReferralOrderFromTemplate(template, visitContext ?? null);
+      setOrders([...orders, orderItem]);
+      showSnackbar({
+        title: t('referralAddedToBasket', 'Referral added to order basket'),
+        kind: 'success',
+      });
+      closeWorkspace({ discardUnsavedChanges: true });
+    },
+    [orders, setOrders, visitContext, closeWorkspace, t],
+  );
+
+  // "Order form ->" clicked
+  const handleOpenOrderForm = useCallback((template: ReferralTemplate) => {
+    setSelectedTemplate(template);
+    setActiveView('form');
+  }, []);
+
+  // Form submitted -> save to basket (replace existing item if editing/completing an incomplete item)
   const handleSaveFormOrder = useCallback(
     (orderItem: ReferralOrderBasketItem) => {
       const existingBasketId = order?._basketId;
@@ -76,32 +124,139 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
     [order, orders, setOrders, closeWorkspace, t],
   );
 
-  const handleCancelForm = useCallback(() => {
-    closeWorkspace({ discardUnsavedChanges: true });
-  }, [closeWorkspace]);
+  // Delete custom template
+  const handleDeleteCustomTemplate = useCallback(
+    async (templateId: string) => {
+      try {
+        await deleteCustomReferralTemplate(templateId);
+        await mutateCustomTemplates();
+        showSnackbar({
+          title: t('templateDeleted', 'Custom template deleted'),
+          kind: 'success',
+        });
+      } catch {
+        showSnackbar({
+          title: t('templateDeleteError', 'Failed to delete custom template'),
+          kind: 'error',
+        });
+      }
+    },
+    [mutateCustomTemplates, t],
+  );
 
   return (
-    <Workspace2 title={t('addReferralOrder', 'Add referral order')}>
+    <Workspace2
+      title={activeView === 'templates' ? t('addReferralOrder', 'Add referral order') : t('referralDetails', 'Referral details')}
+    >
       <div className={styles.workspaceContainer}>
+        {/* Top Back Header */}
         <div className={styles.backHeader}>
-          <Button
-            kind="ghost"
-            size="sm"
-            className={styles.backButton}
-            onClick={handleCancelForm}
-            renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />}
-          >
-            {t('backToOrderBasket', 'Back to order basket')}
-          </Button>
+          {activeView === 'form' && !order ? (
+            <Button
+              kind="ghost"
+              size="sm"
+              className={styles.backButton}
+              renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />}
+              onClick={() => setActiveView('templates')}
+            >
+              {t('backToTemplates', 'Back to referral templates')}
+            </Button>
+          ) : (
+            <Button
+              kind="ghost"
+              size="sm"
+              className={styles.backButton}
+              renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />}
+              onClick={() => closeWorkspace()}
+            >
+              {t('backToOrderBasket', 'Back to order basket')}
+            </Button>
+          )}
         </div>
 
-        <ReferralOrderForm
-          patient={patient}
-          initialOrder={order}
-          initialVisit={visitContext}
-          onSaveOrderToBasket={handleSaveFormOrder}
-          onCancel={handleCancelForm}
-        />
+        {/* View 1: Template Selection View */}
+        {activeView === 'templates' && (
+          <>
+            <div className={styles.searchAndFilterSection}>
+              <Search
+                id="search-referral-templates"
+                labelText={t('searchTemplates', 'Search referral templates')}
+                placeholder={t('searchTemplatesPlaceholder', 'Search specialty, department, or template name...')}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery('')}
+                size="md"
+              />
+
+              <div className={styles.filterBar}>
+                <ContentSwitcher
+                  size="sm"
+                  selectedIndex={categoryFilter === 'all' ? 0 : categoryFilter === 'custom' ? 1 : 2}
+                  onChange={(item) => {
+                    if (item.name === 'all') setCategoryFilter('all');
+                    else if (item.name === 'custom') setCategoryFilter('custom');
+                    else if (item.name === 'standard') setCategoryFilter('standard');
+                  }}
+                >
+                  <Switch name="all" text={t('allTemplates', 'All')} />
+                  <Switch name="custom" text={t('myTemplates', 'My Templates')} />
+                  <Switch name="standard" text={t('standardProtocols', 'Standard')} />
+                </ContentSwitcher>
+              </div>
+            </div>
+
+            <div className={styles.templatesList}>
+              {/* My Custom Templates Section */}
+              {customTemplates.length > 0 && (
+                <>
+                  <h5 className={styles.sectionHeading}>{`${t('mySavedTemplates', 'My Saved Templates')} (${customTemplates.length})`}</h5>
+                  {customTemplates.map((template) => (
+                    <ReferralTemplateCard
+                      key={template.id}
+                      template={template}
+                      onDirectAddToBasket={handleDirectAddToBasket}
+                      onOpenOrderForm={handleOpenOrderForm}
+                      onDeleteCustomTemplate={handleDeleteCustomTemplate}
+                    />
+                  ))}
+                </>
+              )}
+
+              {/* Hospital Standard Protocols */}
+              {standardTemplates.length > 0 && (
+                <>
+                  <h5 className={styles.sectionHeading}>{`${t('hospitalProtocols', 'Hospital Protocols')} (${standardTemplates.length})`}</h5>
+                  {standardTemplates.map((template) => (
+                    <ReferralTemplateCard
+                      key={template.id}
+                      template={template}
+                      onDirectAddToBasket={handleDirectAddToBasket}
+                      onOpenOrderForm={handleOpenOrderForm}
+                    />
+                  ))}
+                </>
+              )}
+
+              {templates.length === 0 && (
+                <div className={styles.emptyState}>
+                  <p>{t('noTemplatesFound', 'No referral templates found matching your search.')}</p>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* View 2: Detailed Referral Order Form */}
+        {activeView === 'form' && patient && (
+          <ReferralOrderForm
+            patient={patient}
+            initialTemplate={selectedTemplate}
+            initialOrder={order}
+            initialVisit={visitContext ?? null}
+            onSaveOrderToBasket={handleSaveFormOrder}
+            onCancel={() => (order ? closeWorkspace() : setActiveView('templates'))}
+          />
+        )}
       </div>
     </Workspace2>
   );
