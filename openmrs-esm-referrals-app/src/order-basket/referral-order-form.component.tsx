@@ -4,7 +4,6 @@ import {
   ButtonSet,
   ComboBox,
   Form,
-  InlineNotification,
   Select,
   SelectItem,
   Stack,
@@ -116,8 +115,23 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   }, [providers, existing?.destinationProviderUuid, existing?.destinationProviderName, selectedProvider]);
 
   const referringDoctorName = session?.user?.person?.display || session?.user?.display || '';
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [submitted, setSubmitted] = useState<boolean>(false);
   const patientDisplayName = useMemo(() => (patient ? getPatientName(patient) : ''), [patient]);
+
+  const departmentError =
+    submitted && !selectedLocationUuid
+      ? t('receivingDepartmentRequired', 'Please select a receiving department or clinic location.')
+      : '';
+  const doctorError =
+    submitted && !selectedProvider ? t('referredToDoctorRequired', 'Please select a receiving doctor.') : '';
+  const reasonError =
+    submitted && !clinicalReason.trim()
+      ? t('clinicalReasonRequired', 'Please enter a clinical reason for the referral.')
+      : '';
+  const scheduledDateError =
+    submitted && urgency === 'ON_SCHEDULED_DATE' && !scheduledDate
+      ? t('scheduledDateRequired', 'Scheduled date is required')
+      : '';
 
   const handleUrgencyChange = useCallback((value: OrderUrgency) => {
     setUrgency(value);
@@ -134,25 +148,13 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      setErrorMessage('');
+      setSubmitted(true);
 
-      if (!selectedLocationUuid) {
-        setErrorMessage(t('receivingDepartmentRequired', 'Please select a receiving department or clinic location.'));
-        return;
-      }
-
-      if (!selectedProvider) {
-        setErrorMessage(t('referredToDoctorRequired', 'Please select a receiving doctor.'));
-        return;
-      }
-
-      if (!clinicalReason.trim()) {
-        setErrorMessage(t('clinicalReasonRequired', 'Please enter a clinical reason for the referral.'));
+      if (!selectedLocationUuid || !selectedProvider || !clinicalReason.trim()) {
         return;
       }
 
       if (urgency === 'ON_SCHEDULED_DATE' && !scheduledDate) {
-        setErrorMessage(t('scheduledDateRequired', 'Scheduled date is required'));
         return;
       }
 
@@ -199,12 +201,11 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
       initialVisit,
       initialOrder,
       onSaveOrderToBasket,
-      t,
     ],
   );
 
   return (
-    <Form onSubmit={handleSubmit} className={styles.orderForm}>
+    <Form onSubmit={handleSubmit} noValidate className={styles.orderForm}>
       <div className={styles.formContent}>
         <div className={styles.patientBanner}>
           <h4 className={styles.patientName}>{patientDisplayName}</h4>
@@ -214,24 +215,15 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
           </p>
         </div>
 
-        {errorMessage && (
-          <InlineNotification
-            kind="error"
-            title={t('validationError', 'Validation error')}
-            subtitle={errorMessage}
-            lowContrast
-            className={styles.fieldGroup}
-          />
-        )}
-
         <Stack gap={5}>
           <Select
             id="receiving-department"
             labelText={t('receivingDepartment', 'Receiving Department / Clinic Location *')}
             value={selectedLocationUuid}
             disabled={isLoadingLocations}
+            invalid={Boolean(departmentError)}
+            invalidText={departmentError}
             onChange={(e) => handleDepartmentChange(e.target.value)}
-            required
           >
             {isLoadingLocations ? (
               <SelectItem value="" text={t('loadingLocations', 'Loading departments...')} />
@@ -257,6 +249,8 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             items={providers}
             itemToString={(item: ReferralProvider | null) => (item ? getProviderLabel(item) : '')}
             selectedItem={selectedProvider}
+            invalid={Boolean(doctorError)}
+            invalidText={doctorError}
             onChange={({ selectedItem }: { selectedItem: ReferralProvider | null }) =>
               setSelectedProvider(selectedItem ?? null)
             }
@@ -289,6 +283,8 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
               labelText={t('scheduledDate', 'Scheduled date')}
               minDate={new Date()}
               value={scheduledDate}
+              invalid={Boolean(scheduledDateError)}
+              invalidText={scheduledDateError}
               onChange={(date: Date) => setScheduledDate(date)}
               size={isTablet ? 'lg' : 'sm'}
             />
@@ -299,8 +295,9 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             labelText={t('clinicalReason', 'Clinical Reason for Referral *')}
             placeholder={t('clinicalReasonPlaceholder', 'Primary symptom, provisional diagnosis or question')}
             value={clinicalReason}
+            invalid={Boolean(reasonError)}
+            invalidText={reasonError}
             onChange={(e) => setClinicalReason(e.target.value)}
-            required
           />
 
           <TextArea
