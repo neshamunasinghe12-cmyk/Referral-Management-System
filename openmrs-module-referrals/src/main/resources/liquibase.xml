@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.8.xsd">
+
+  <changeSet id="referrals-create-referral-template-2026-11-28" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="referral_template" />
+      </not>
+    </preConditions>
+
+    <createTable tableName="referral_template">
+      <column name="template_id" type="INT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="uuid" type="CHAR(38)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="name" type="VARCHAR(255)">
+        <constraints nullable="false" />
+      </column>
+      <column name="description" type="VARCHAR(1000)" />
+      <column name="specialty" type="VARCHAR(255)">
+        <constraints nullable="false" />
+      </column>
+      <column name="default_urgency" type="VARCHAR(50)" defaultValue="ROUTINE">
+        <constraints nullable="false" />
+      </column>
+      <column name="default_department_name" type="VARCHAR(255)" />
+      <column name="default_department_uuid" type="VARCHAR(38)" />
+      <column name="clinical_notes_template" type="TEXT" />
+      <column name="creator" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_referral_template_creator" references="users(user_id)" />
+      </column>
+      <column name="date_created" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="changed_by" type="INT">
+        <constraints foreignKeyName="fk_referral_template_changed_by" references="users(user_id)" />
+      </column>
+      <column name="date_changed" type="DATETIME" />
+      <column name="retired" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+      <column name="retired_by" type="INT">
+        <constraints foreignKeyName="fk_referral_template_retired_by" references="users(user_id)" />
+      </column>
+      <column name="date_retired" type="DATETIME" />
+      <column name="retire_reason" type="VARCHAR(255)" />
+    </createTable>
+
+    <createIndex indexName="idx_referral_template_creator" tableName="referral_template">
+      <column name="creator" />
+      <column name="retired" />
+    </createIndex>
+  </changeSet>
+
+  <changeSet id="referrals-seed-referral-order-type-2026-12-16" author="Naveen Heshan">
+    <preConditions onFail="MARK_RAN">
+      <sqlCheck expectedResult="0">
+        SELECT COUNT(*) FROM order_type WHERE uuid = 'f1b63696-2b6c-11ec-8d3d-0242ac130003'
+      </sqlCheck>
+    </preConditions>
+
+    <insert tableName="order_type">
+      <column name="name" value="Referral Order" />
+      <column name="description" value="Order for patient referral to specialist or clinic" />
+      <column name="creator" valueNumeric="1" />
+      <column name="date_created" valueComputed="NOW()" />
+      <column name="retired" valueBoolean="false" />
+      <column name="uuid" value="f1b63696-2b6c-11ec-8d3d-0242ac130003" />
+      <column name="java_class_name" value="org.openmrs.ReferralOrder" />
+    </insert>
+  </changeSet>
+
+</databaseChangeLog>

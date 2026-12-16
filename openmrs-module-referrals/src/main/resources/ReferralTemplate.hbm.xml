@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC
+    "-//Hibernate/Hibernate Mapping DTD 3.0//EN"
+    "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+<hibernate-mapping>
+  <class name="org.openmrs.module.referrals.api.model.ReferralTemplate" table="referral_template">
+    <id name="templateId" type="java.lang.Integer" column="template_id">
+      <generator class="native" />
+    </id>
+
+    <property name="uuid" type="java.lang.String" column="uuid" length="38" not-null="true" unique="true" />
+    <property name="name" type="java.lang.String" column="name" length="255" not-null="true" />
+    <property name="description" type="java.lang.String" column="description" length="1000" />
+    <property name="specialty" type="java.lang.String" column="specialty" length="255" not-null="true" />
+    <property name="defaultUrgency" type="java.lang.String" column="default_urgency" length="50" not-null="true" />
+    <property name="defaultDepartmentName" type="java.lang.String" column="default_department_name" length="255" />
+    <property name="defaultDepartmentUuid" type="java.lang.String" column="default_department_uuid" length="38" />
+    <property name="clinicalNotesTemplate" type="text" column="clinical_notes_template" />
+
+    <many-to-one name="creator" class="org.openmrs.User" column="creator" not-null="true" />
+    <property name="dateCreated" type="java.util.Date" column="date_created" not-null="true" length="19" />
+    <many-to-one name="changedBy" class="org.openmrs.User" column="changed_by" />
+    <property name="dateChanged" type="java.util.Date" column="date_changed" length="19" />
+
+    <property name="retired" type="java.lang.Boolean" column="retired" length="1" not-null="true" />
+    <many-to-one name="retiredBy" class="org.openmrs.User" column="retired_by" />
+    <property name="dateRetired" type="java.util.Date" column="date_retired" length="19" />
+    <property name="retireReason" type="java.lang.String" column="retire_reason" length="255" />
+  </class>
+</hibernate-mapping>

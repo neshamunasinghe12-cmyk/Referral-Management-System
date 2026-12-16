@@ -5,6 +5,9 @@
   <version>${project.version}</version>
   <package>org.openmrs.module.referrals</package>
   <activator>org.openmrs.module.referrals.ReferralsActivator</activator>
+  <mappingFiles>
+    ReferralTemplate.hbm.xml
+  </mappingFiles>
   <author>Team DevMatrix</author>
   <description>Referral Orders module (type=referralorder and doctor search via REST).</description>
   <require_version>2.5.0</require_version>
