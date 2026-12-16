@@ -18,7 +18,7 @@
   ],
   "workspaces2": [
     {
-      "name": "add-referral-order-workspace",
+      "name": "referrals-app-add-order-workspace",
       "component": "addReferralOrderWorkspace",
       "window": "patient-chart-order-basket"
     }

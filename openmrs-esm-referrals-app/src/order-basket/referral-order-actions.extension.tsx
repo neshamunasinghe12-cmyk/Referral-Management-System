@@ -51,7 +51,7 @@ const ReferralOrderActions: React.FC<ReferralOrderActionsProps> = ({ orderItem, 
 
   const handleModifyOrder = useCallback(() => {
     const referralItem = buildReferralBasketItemFromOrder(orderItem, 'REVISE');
-    launchWorkspace2('add-referral-order-workspace', { order: referralItem }, windowProps, groupProps);
+    launchWorkspace2('referrals-app-add-order-workspace', { order: referralItem }, windowProps, groupProps);
   }, [orderItem, windowProps, groupProps]);
 
   const handleCancelOrder = useCallback(() => {

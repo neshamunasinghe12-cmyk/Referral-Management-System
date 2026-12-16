@@ -217,12 +217,12 @@ export const ReferralOrderBasketPanelExtension: React.FC<ReferralOrderBasketPane
       };
 
       if (launchChildWorkspace) {
-        void launchChildWorkspace('add-referral-order-workspace', workspaceParams).catch(handleLaunchError);
+        void launchChildWorkspace('referrals-app-add-order-workspace', workspaceParams).catch(handleLaunchError);
       } else if (workspace2Store?.openChildWorkspace) {
-        workspace2Store.openChildWorkspace('order-basket', 'add-referral-order-workspace', workspaceParams);
+        workspace2Store.openChildWorkspace('order-basket', 'referrals-app-add-order-workspace', workspaceParams);
       } else {
         void launchWorkspace2(
-          'add-referral-order-workspace',
+          'referrals-app-add-order-workspace',
           workspaceParams,
           { patient, patientUuid: patient.id },
           { patient, patientUuid: patient.id },
