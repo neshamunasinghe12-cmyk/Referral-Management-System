@@ -15,6 +15,9 @@
     <property name="defaultUrgency" type="java.lang.String" column="default_urgency" length="50" not-null="true" />
     <property name="defaultDepartmentName" type="java.lang.String" column="default_department_name" length="255" />
     <property name="defaultDepartmentUuid" type="java.lang.String" column="default_department_uuid" length="38" />
+    <property name="defaultProviderUuid" type="java.lang.String" column="default_provider_uuid" length="38" />
+    <property name="defaultProviderName" type="java.lang.String" column="default_provider_name" length="255" />
+    <property name="defaultClinicalReason" type="java.lang.String" column="default_clinical_reason" length="500" />
     <property name="clinicalNotesTemplate" type="text" column="clinical_notes_template" />
 
     <many-to-one name="creator" class="org.openmrs.User" column="creator" not-null="true" />
