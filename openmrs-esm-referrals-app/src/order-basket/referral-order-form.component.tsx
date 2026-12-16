@@ -123,7 +123,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
   const referringDoctorName = session?.user?.person?.display || session?.user?.display || '';
   const [errorMessage, setErrorMessage] = useState<string>('');
-  const patientDisplayName = useMemo(() => getPatientName(patient), [patient]);
+  const patientDisplayName = useMemo(() => (patient ? getPatientName(patient) : ''), [patient]);
 
   const handleUrgencyChange = useCallback((value: OrderUrgency) => {
     setUrgency(value);
