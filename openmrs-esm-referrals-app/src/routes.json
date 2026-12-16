@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json.openmrs.org/routes.schema.json",
+  "backendDependencies": {
+    "webservices.rest": ">=2.49.0"
+  },
+  "extensions": [
+    {
+      "name": "referral-order-basket-panel",
+      "component": "referralOrderBasketPanel",
+      "slot": "order-basket-slot",
+      "order": 3
+    },
+    {
+      "name": "referral-order-actions",
+      "component": "referralOrderActions",
+      "slot": "referralorder-action-menu-items-slot"
+    }
+  ],
+  "workspaces2": [
+    {
+      "name": "referrals-app-add-order-workspace",
+      "component": "addReferralOrderWorkspace",
+      "window": "patient-chart-order-basket"
+    }
+  ]
+}

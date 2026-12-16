@@ -1,0 +1,51 @@
+@use '@carbon/colors';
+@use '@carbon/layout';
+@use '@carbon/styles/scss/theme' as theme;
+
+.orderForm {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: colors.$white-0;
+}
+
+.formContent {
+  padding: 0 layout.$spacing-05 layout.$spacing-05;
+}
+
+.patientBanner {
+  background-color: colors.$teal-10;
+  border-left: 4px solid colors.$teal-70;
+  padding: layout.$spacing-04;
+  margin-bottom: layout.$spacing-05;
+  border-radius: 2px;
+}
+
+.patientName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: theme.$text-primary;
+  margin: 0 0 layout.$spacing-01 0;
+}
+
+.patientMeta {
+  font-size: 0.8125rem;
+  color: theme.$text-secondary;
+  margin: 0;
+}
+
+.fieldGroup {
+  margin-bottom: layout.$spacing-05;
+}
+
+.buttonSet {
+  :global(.cds--btn) {
+    width: 50%;
+    max-width: unset;
+  }
+}
+
+.button {
+  height: layout.$spacing-10;
+}
