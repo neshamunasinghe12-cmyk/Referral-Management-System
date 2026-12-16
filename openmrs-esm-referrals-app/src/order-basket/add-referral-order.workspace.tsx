@@ -199,8 +199,8 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
                   }}
                 >
                   <Switch name="all" text={t('allTemplates', 'All')} />
-                  <Switch name="custom" text={`⭐ ${t('myTemplates', 'My Templates')}`} />
-                  <Switch name="standard" text={`🏥 ${t('standardProtocols', 'Standard')}`} />
+                  <Switch name="custom" text={t('myTemplates', 'My Templates')} />
+                  <Switch name="standard" text={t('standardProtocols', 'Standard')} />
                 </ContentSwitcher>
               </div>
             </div>
@@ -209,7 +209,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
               {/* My Custom Templates Section */}
               {customTemplates.length > 0 && (
                 <>
-                  <h5 className={styles.sectionHeading}>{`⭐ ${t('mySavedTemplates', 'My Saved Templates')} (${customTemplates.length})`}</h5>
+                  <h5 className={styles.sectionHeading}>{`${t('mySavedTemplates', 'My Saved Templates')} (${customTemplates.length})`}</h5>
                   {customTemplates.map((template) => (
                     <ReferralTemplateCard
                       key={template.id}
@@ -225,7 +225,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
               {/* Hospital Standard Protocols */}
               {standardTemplates.length > 0 && (
                 <>
-                  <h5 className={styles.sectionHeading}>{`🏥 ${t('hospitalProtocols', 'Hospital Protocols')} (${standardTemplates.length})`}</h5>
+                  <h5 className={styles.sectionHeading}>{`${t('hospitalProtocols', 'Hospital Protocols')} (${standardTemplates.length})`}</h5>
                   {standardTemplates.map((template) => (
                     <ReferralTemplateCard
                       key={template.id}
