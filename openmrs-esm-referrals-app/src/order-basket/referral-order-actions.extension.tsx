@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Layer, OverflowMenu, OverflowMenuItem } from '@carbon/react';
-import { launchWorkspace2, usePatient } from '@openmrs/esm-framework';
+import { launchWorkspace2, openmrsFetch, restBaseUrl, usePatient } from '@openmrs/esm-framework';
 import {
   type PatientWorkspaceGroupProps,
   useOrderBasket,
@@ -49,8 +49,25 @@ const ReferralOrderActions: React.FC<ReferralOrderActionsProps> = ({ orderItem, 
     [patient, orderItem.encounter?.visit],
   );
 
-  const handleModifyOrder = useCallback(() => {
-    const referralItem = buildReferralBasketItemFromOrder(orderItem, 'REVISE');
+  const handleModifyOrder = useCallback(async () => {
+    let hydratedOrder = orderItem;
+    if ((!orderItem.referredToLocation || !orderItem.referredToProvider) && orderItem.uuid) {
+      try {
+        const res = await openmrsFetch<ReferralOrderWithTarget>(
+          `${restBaseUrl}/order/${encodeURIComponent(orderItem.uuid)}?v=custom:(uuid,referredToProvider:ref,referredToLocation:ref)`,
+        );
+        if (res?.data) {
+          hydratedOrder = {
+            ...orderItem,
+            referredToLocation: res.data.referredToLocation ?? orderItem.referredToLocation,
+            referredToProvider: res.data.referredToProvider ?? orderItem.referredToProvider,
+          };
+        }
+      } catch {
+        // Proceed with the base order item if extra referral fields cannot be loaded.
+      }
+    }
+    const referralItem = buildReferralBasketItemFromOrder(hydratedOrder, 'REVISE');
     launchWorkspace2('referrals-app-add-order-workspace', { order: referralItem }, windowProps, groupProps);
   }, [orderItem, windowProps, groupProps]);
 
