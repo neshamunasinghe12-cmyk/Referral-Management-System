@@ -1,0 +1,17 @@
+name: referral-mgmt
+
+services:
+  frontend:
+    image: referral-mgmt-frontend:local
+    build:
+      context: ./frontend
+
+  backend:
+    image: referral-mgmt-backend:local
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+
+  gateway:
+    ports: !override
+      - "8081:80"
