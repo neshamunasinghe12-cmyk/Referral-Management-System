@@ -3,6 +3,12 @@
   "backendDependencies": {
     "webservices.rest": ">=2.49.0"
   },
+  "pages": [
+    {
+      "component": "referralsRoot",
+      "route": "referrals"
+    }
+  ],
   "extensions": [
     {
       "name": "referral-order-basket-panel",
@@ -14,6 +20,21 @@
       "name": "referral-order-actions",
       "component": "referralOrderActions",
       "slot": "referralorder-action-menu-items-slot"
+    },
+    {
+      "name": "referrals-dashboard-link",
+      "component": "referralsDashboardLink",
+      "slot": "homepage-dashboard-slot",
+      "meta": {
+        "name": "referrals",
+        "slot": "referrals-dashboard-slot",
+        "title": "Referral"
+      }
+    },
+    {
+      "name": "referrals-left-nav",
+      "component": "referralsLeftNav",
+      "slot": "referrals-left-panel-slot"
     }
   ],
   "workspaces2": [

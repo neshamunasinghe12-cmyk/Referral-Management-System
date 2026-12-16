@@ -1,4 +1,5 @@
-import { defineConfigSchema, getAsyncLifecycle } from '@openmrs/esm-framework';
+import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmrs/esm-framework';
+import ReferralsDashboardLink from './home-dashboard/referrals-dashboard-link.extension';
 
 export const importTranslation = require.context('../translations', false, /.json$/, 'lazy');
 
@@ -25,5 +26,17 @@ export const addReferralOrderWorkspace = getAsyncLifecycle(
 
 export const referralOrderActions = getAsyncLifecycle(
   () => import('./order-basket/referral-order-actions.extension'),
+  options,
+);
+
+export const referralsDashboardLink = getSyncLifecycle(ReferralsDashboardLink, options);
+
+export const referralsRoot = getAsyncLifecycle(
+  () => import('./referral-management/referrals-root.component'),
+  options,
+);
+
+export const referralsLeftNav = getAsyncLifecycle(
+  () => import('./referral-management/referrals-left-nav.extension'),
   options,
 );

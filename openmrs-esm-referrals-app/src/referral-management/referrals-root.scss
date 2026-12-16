@@ -1,0 +1,30 @@
+.pageWrapper {
+  min-height: calc(100vh - 3rem);
+  background-color: var(--cds-layer-01, #ffffff);
+}
+
+.pageContent {
+  min-height: calc(100vh - 3rem);
+  padding: 1.5rem 2rem;
+}
+
+.hasLeftNav {
+  margin-inline-start: 16rem;
+}
+
+.placeholderSection {
+  max-width: 48rem;
+}
+
+.placeholderTitle {
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--cds-text-primary, #161616);
+  margin: 0 0 0.5rem;
+}
+
+.placeholderDescription {
+  font-size: 0.875rem;
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+}
