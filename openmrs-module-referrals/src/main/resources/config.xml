@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module configVersion="1.2">
+  <id>referrals</id>
+  <name>Referrals</name>
+  <version>${project.version}</version>
+  <package>org.openmrs.module.referrals</package>
+  <activator>org.openmrs.module.referrals.ReferralsActivator</activator>
+  <author>Team DevMatrix</author>
+  <description>Referral Orders module (type=referralorder and doctor search via REST).</description>
+  <require_version>2.5.0</require_version>
+  <require_modules>
+    <require_module>org.openmrs.module.webservices.rest</require_module>
+  </require_modules>
+</module>
