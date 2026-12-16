@@ -28,11 +28,6 @@ import {
 } from '../resources/referral-providers.resource';
 import styles from './referral-order-form.scss';
 
-const ANY_DOCTOR: ReferralProvider = {
-  uuid: 'any-available-doctor',
-  display: 'Any available doctor in department',
-};
-
 export interface ReferralOrderFormProps {
   patient: fhir.Patient;
   initialOrder?: OrderBasketItem | null;
@@ -95,8 +90,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
     : existing?.destinationDepartmentName || '';
 
   const { providers, isLoading: isLoadingProviders } = useReferralProviders(selectedLocationUuid || undefined);
-  const providerOptions = useMemo(() => [ANY_DOCTOR, ...providers], [providers]);
-  const [selectedProvider, setSelectedProvider] = useState<ReferralProvider>(ANY_DOCTOR);
+  const [selectedProvider, setSelectedProvider] = useState<ReferralProvider | null>(null);
   const hasRestoredProviderRef = useRef(false);
 
   useEffect(() => {
@@ -116,10 +110,10 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
         return;
       }
     }
-    if (selectedProvider.uuid !== ANY_DOCTOR.uuid && !providers.some((p) => p.uuid === selectedProvider.uuid)) {
-      setSelectedProvider(ANY_DOCTOR);
+    if (selectedProvider && !providers.some((p) => p.uuid === selectedProvider.uuid)) {
+      setSelectedProvider(null);
     }
-  }, [providers, existing?.destinationProviderUuid, existing?.destinationProviderName, selectedProvider.uuid]);
+  }, [providers, existing?.destinationProviderUuid, existing?.destinationProviderName, selectedProvider]);
 
   const referringDoctorName = session?.user?.person?.display || session?.user?.display || '';
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -134,7 +128,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
   const handleDepartmentChange = useCallback((locationUuid: string) => {
     setSelectedLocationUuid(locationUuid);
-    setSelectedProvider(ANY_DOCTOR);
+    setSelectedProvider(null);
   }, []);
 
   const handleSubmit = useCallback(
@@ -144,6 +138,11 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
       if (!selectedLocationUuid) {
         setErrorMessage(t('receivingDepartmentRequired', 'Please select a receiving department or clinic location.'));
+        return;
+      }
+
+      if (!selectedProvider) {
+        setErrorMessage(t('referredToDoctorRequired', 'Please select a receiving doctor.'));
         return;
       }
 
@@ -157,10 +156,8 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
         return;
       }
 
-      const summaryDisplay =
-        selectedProvider.uuid === ANY_DOCTOR.uuid
-          ? `${departmentName} Referral`
-          : `${departmentName} Referral (${getProviderLabel(selectedProvider)})`;
+      const providerLabel = getProviderLabel(selectedProvider);
+      const summaryDisplay = `${departmentName} Referral (${providerLabel})`;
 
       const finalizedOrder: ReferralOrderBasketItem = {
         ...(existing?._basketId ? { _basketId: existing._basketId } : {}),
@@ -179,8 +176,8 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
         destinationLocationUuid: selectedLocationUuid,
         destinationDepartmentUuid: selectedLocationUuid,
         destinationDepartmentName: departmentName,
-        destinationProviderUuid: selectedProvider.uuid === ANY_DOCTOR.uuid ? null : selectedProvider.uuid,
-        destinationProviderName: selectedProvider.uuid === ANY_DOCTOR.uuid ? null : getProviderLabel(selectedProvider),
+        destinationProviderUuid: selectedProvider.uuid,
+        destinationProviderName: providerLabel,
         referringDoctorName,
         visit: existing?.visit ?? initialVisit ?? null,
         isOrderIncomplete: false,
@@ -252,16 +249,16 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
           <ComboBox
             id="referred-to-doctor"
-            titleText={t('referredToDoctor', 'Refer to Doctor / Specialist')}
-            helperText={t('referredToDoctorHelper', 'Choose a doctor in this department, or leave as any available doctor')}
+            titleText={t('referredToDoctor', 'Refer to Doctor / Specialist *')}
+            helperText={t('referredToDoctorHelper', 'Select a doctor in this department')}
             placeholder={
               isLoadingProviders ? t('loadingDoctors', 'Loading doctors...') : t('searchDoctor', 'Search doctor by name')
             }
-            items={providerOptions}
+            items={providers}
             itemToString={(item: ReferralProvider | null) => (item ? getProviderLabel(item) : '')}
             selectedItem={selectedProvider}
             onChange={({ selectedItem }: { selectedItem: ReferralProvider | null }) =>
-              setSelectedProvider(selectedItem ?? ANY_DOCTOR)
+              setSelectedProvider(selectedItem ?? null)
             }
             shouldFilterItem={({ item, inputValue }: { item: ReferralProvider; inputValue: string }) =>
               !inputValue || getProviderLabel(item).toLowerCase().includes(inputValue.toLowerCase())
