@@ -1,5 +1,5 @@
 import React, { type ComponentProps } from 'react';
-import { Button, Tag, Tile } from '@carbon/react';
+import { Button, Tile } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRightIcon, ShoppingCartIcon, TrashCanIcon, useLayoutType } from '@openmrs/esm-framework';
 import { type ReferralTemplate } from '../resources/referral-templates.resource';
@@ -27,29 +27,20 @@ export const ReferralTemplateCard: React.FC<ReferralTemplateCardProps> = ({
     <Tile className={styles.templateCard}>
       <div className={styles.headerRow}>
         <h4 className={styles.templateTitle}>{template.name}</h4>
-        <div className={styles.tagGroup}>
-          <Tag type={template.isCustom ? 'blue' : 'cool-gray'} size="sm">
-            {isBlank
-              ? t('customBlank', 'Blank')
-              : template.isCustom
-                ? t('myTemplate', 'My Template')
-                : t('hospitalStandard', 'Standard')}
-          </Tag>
-          {template.isCustom && onDeleteCustomTemplate && (
-            <Button
-              hasIconOnly
-              kind="ghost"
-              size="sm"
-              className={styles.deleteButton}
-              renderIcon={(props: ComponentProps<typeof TrashCanIcon>) => <TrashCanIcon size={16} {...props} />}
-              iconDescription={t('deleteTemplate', 'Delete custom template')}
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteCustomTemplate(template.id);
-              }}
-            />
-          )}
-        </div>
+        {template.isCustom && onDeleteCustomTemplate && (
+          <Button
+            hasIconOnly
+            kind="ghost"
+            size="sm"
+            className={styles.deleteButton}
+            renderIcon={(props: ComponentProps<typeof TrashCanIcon>) => <TrashCanIcon size={16} {...props} />}
+            iconDescription={t('deleteTemplate', 'Delete custom template')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeleteCustomTemplate(template.id);
+            }}
+          />
+        )}
       </div>
 
       <div className={styles.actionsRow}>
