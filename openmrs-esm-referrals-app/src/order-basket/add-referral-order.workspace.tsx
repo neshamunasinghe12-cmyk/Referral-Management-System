@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Button, ContentSwitcher, Search, Switch } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeftIcon, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { ArrowLeftIcon, launchWorkspace2, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import {
   type OrderBasketWindowProps,
   type SharedWorkspaceGroupProps,
@@ -129,6 +129,14 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
   const customTemplates = useMemo(() => templates.filter((t) => t.isCustom), [templates]);
   const standardTemplates = useMemo(() => templates.filter((t) => !t.isCustom), [templates]);
 
+  const returnToOrderBasket = useCallback(
+    async (discardUnsavedChanges = true) => {
+      await closeWorkspace({ discardUnsavedChanges });
+      void launchWorkspace2('order-basket', {}, windowProps, groupProps);
+    },
+    [closeWorkspace, windowProps, groupProps],
+  );
+
   // 1-Click "Add to basket" from template card
   const handleDirectAddToBasket = useCallback(
     (template: ReferralTemplate) => {
@@ -138,9 +146,9 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
         title: t('referralAddedToBasket', 'Referral added to order basket'),
         kind: 'success',
       });
-      closeWorkspace({ discardUnsavedChanges: true });
+      void returnToOrderBasket(true);
     },
-    [orders, setOrders, visitContext, closeWorkspace, t],
+    [orders, setOrders, visitContext, returnToOrderBasket, t],
   );
 
   // "Order form ->" clicked
@@ -172,9 +180,9 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
         title: t('referralAddedToBasket', 'Referral order added to basket'),
         kind: 'success',
       });
-      closeWorkspace({ discardUnsavedChanges: true });
+      void returnToOrderBasket(true);
     },
-    [order, orders, setOrders, closeWorkspace, t],
+    [order, orders, setOrders, returnToOrderBasket, t],
   );
 
   // Delete custom template
@@ -220,7 +228,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
               size="sm"
               className={styles.backButton}
               renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />}
-              onClick={() => closeWorkspace()}
+              onClick={() => void returnToOrderBasket(false)}
             >
               {t('backToOrderBasket', 'Back to order basket')}
             </Button>
