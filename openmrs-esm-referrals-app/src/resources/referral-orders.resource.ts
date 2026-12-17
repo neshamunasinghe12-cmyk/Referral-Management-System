@@ -47,6 +47,12 @@ export interface ReferralOrderSummary {
   encounter?: {
     uuid: string;
     display?: string;
+    visit?: {
+      uuid: string;
+      visitType?: { uuid: string; display?: string };
+      startDatetime?: string;
+      stopDatetime?: string | null;
+    } | null;
     location?: {
       uuid: string;
       display?: string;
@@ -59,7 +65,7 @@ interface ReferralOrdersResponse {
 }
 
 const REFERRAL_ORDER_CUSTOM_REP =
-  'custom:(uuid,orderNumber,action,urgency,dateActivated,scheduledDate,dateStopped,orderReasonNonCoded,instructions,clinicalHistory,fulfillerStatus,fulfillerComment,patient:(uuid,display,person:(display)),orderer:(uuid,display,person:(display)),referredToProvider:(uuid,display,person:(display)),referredToLocation:(uuid,display),encounter:(uuid,display,location:(uuid,display)))';
+  'custom:(uuid,orderNumber,action,urgency,dateActivated,scheduledDate,dateStopped,orderReasonNonCoded,instructions,clinicalHistory,fulfillerStatus,fulfillerComment,patient:(uuid,display,person:(display)),orderer:(uuid,display,person:(display)),referredToProvider:(uuid,display,person:(display)),referredToLocation:(uuid,display),encounter:(uuid,display,visit:(uuid,visitType:(uuid,display),startDatetime,stopDatetime),location:(uuid,display)))';
 
 export function buildReferralOrdersUrl(limit = 100): string {
   const params = new URLSearchParams({
@@ -73,6 +79,35 @@ export function buildReferralOrdersUrl(limit = 100): string {
 
 export function useReferralOrders(limit = 100) {
   const url = buildReferralOrdersUrl(limit);
+  const { data, error, isLoading, isValidating, mutate } = useSWR<{ data: ReferralOrdersResponse }>(url, openmrsFetch);
+
+  const referrals = useMemo(
+    () => (data?.data?.results ?? []).filter((order) => !order.dateStopped),
+    [data],
+  );
+
+  return {
+    referrals,
+    error,
+    isLoading,
+    isValidating,
+    mutate,
+  };
+}
+
+export function buildPatientReferralOrdersUrl(patientUuid: string, limit = 100): string {
+  const params = new URLSearchParams({
+    patient: patientUuid,
+    orderTypes: REFERRAL_ORDER_TYPE_UUID,
+    excludeDiscontinueOrders: 'true',
+    v: REFERRAL_ORDER_CUSTOM_REP,
+    limit: String(limit),
+  });
+  return `${restBaseUrl}/order?${params.toString()}`;
+}
+
+export function usePatientReferralOrders(patientUuid?: string, limit = 100) {
+  const url = patientUuid ? buildPatientReferralOrdersUrl(patientUuid, limit) : null;
   const { data, error, isLoading, isValidating, mutate } = useSWR<{ data: ReferralOrdersResponse }>(url, openmrsFetch);
 
   const referrals = useMemo(
