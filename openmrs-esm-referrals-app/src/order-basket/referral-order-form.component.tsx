@@ -20,6 +20,7 @@ import {
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
 } from '../resources/referral-order-post-data';
+import { usePatientReferralOrders } from '../resources/referral-orders.resource';
 import {
   getLocationLabel,
   getProviderLabel,
@@ -53,6 +54,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   const session = useSession();
 
   const { locations, isLoading: isLoadingLocations } = useReferralLocations();
+  const { referrals: patientReferrals } = usePatientReferralOrders(patient?.id, 100);
 
   const [selectedLocationUuid, setSelectedLocationUuid] = useState<string>(
     initialTemplate?.defaultDepartmentUuid ||
@@ -66,7 +68,9 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   const [scheduledDate, setScheduledDate] = useState<Date | null>(
     initialOrder?.scheduledDate ? new Date(initialOrder.scheduledDate) : null,
   );
-  const [clinicalReason, setClinicalReason] = useState<string>(existing?.orderReasonNonCoded || '');
+  const [clinicalReason, setClinicalReason] = useState<string>(
+    existing?.orderReasonNonCoded || initialTemplate?.defaultClinicalReason || '',
+  );
   const [clinicalNotes, setClinicalNotes] = useState<string>(
     initialOrder?.instructions || initialTemplate?.clinicalNotesTemplate || '',
   );
@@ -134,14 +138,16 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
   useEffect(() => {
     hasRestoredProviderRef.current = false;
-  }, [initialOrder]);
+  }, [initialOrder, initialTemplate]);
 
   useEffect(() => {
     if (!hasRestoredProviderRef.current && providers.length > 0) {
-      const matched = existing?.destinationProviderUuid
-        ? providers.find((p) => p.uuid === existing.destinationProviderUuid)
-        : existing?.destinationProviderName
-          ? providers.find((p) => getProviderLabel(p).toLowerCase() === existing.destinationProviderName!.toLowerCase())
+      const targetProviderUuid = existing?.destinationProviderUuid || initialTemplate?.defaultProviderUuid;
+      const targetProviderName = existing?.destinationProviderName || initialTemplate?.defaultProviderName;
+      const matched = targetProviderUuid
+        ? providers.find((p) => p.uuid === targetProviderUuid)
+        : targetProviderName
+          ? providers.find((p) => getProviderLabel(p).toLowerCase() === targetProviderName.toLowerCase())
           : undefined;
       if (matched) {
         hasRestoredProviderRef.current = true;
@@ -152,7 +158,14 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
     if (selectedProvider && !providers.some((p) => p.uuid === selectedProvider.uuid)) {
       setSelectedProvider(null);
     }
-  }, [providers, existing?.destinationProviderUuid, existing?.destinationProviderName, selectedProvider]);
+  }, [
+    providers,
+    existing?.destinationProviderUuid,
+    existing?.destinationProviderName,
+    initialTemplate?.defaultProviderUuid,
+    initialTemplate?.defaultProviderName,
+    selectedProvider,
+  ]);
 
   const referringDoctorName = session?.user?.person?.display || session?.user?.display || '';
   const [submitted, setSubmitted] = useState<boolean>(false);
@@ -217,6 +230,9 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             defaultUrgency: urgency,
             defaultDepartmentName: departmentName,
             defaultDepartmentUuid: selectedLocationUuid,
+            defaultProviderUuid: selectedProvider.uuid,
+            defaultProviderName: getProviderLabel(selectedProvider),
+            defaultClinicalReason: clinicalReason.trim(),
             clinicalNotesTemplate: clinicalNotes,
           });
         } catch {
@@ -333,6 +349,26 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
               </>
             )}
           </Select>
+
+          {!initialOrder &&
+            Boolean(selectedLocationUuid) &&
+            patientReferrals.some(
+              (ref) =>
+                ref.fulfillerStatus !== 'COMPLETED' &&
+                ref.fulfillerStatus !== 'DECLINED' &&
+                ref.referredToLocation?.uuid === selectedLocationUuid,
+            ) && (
+              <InlineNotification
+                kind="warning"
+                title={t('alreadyReferredTitle', 'Active referral exists')}
+                subtitle={t(
+                  'alreadyReferredWarning',
+                  'This patient already has an active referral to this department.',
+                )}
+                lowContrast
+                hideCloseButton
+              />
+            )}
 
           <ComboBox
             id="referred-to-doctor"
