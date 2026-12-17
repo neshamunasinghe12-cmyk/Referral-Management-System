@@ -32,7 +32,7 @@ export interface ReferralOrderBasketItem extends OrderBasketItem {
 }
 
 export interface ReferralOrderWithTarget extends Order {
-  referredToProvider?: { uuid: string; display?: string } | null;
+  referredToProvider?: { uuid: string; display?: string; person?: { display?: string } } | null;
   referredToLocation?: { uuid: string; display?: string } | null;
 }
 
@@ -44,14 +44,20 @@ export function buildReferralBasketItemFromOrder(
   order: ReferralOrderWithTarget,
   action: OrderAction,
 ): ReferralOrderBasketItem {
+  const departmentName = order.referredToLocation?.display || '';
+  const providerName = order.referredToProvider?.person?.display || order.referredToProvider?.display || '';
+  const fallbackDisplay = departmentName
+    ? `${departmentName} Referral${providerName ? ` (${providerName})` : ''}`
+    : order.orderNumber || 'Referral order';
+
   return {
     uuid: order.uuid,
     action,
     previousOrder: action !== 'NEW' ? order.uuid : undefined,
-    display: order.display,
+    display: order.display || fallbackDisplay,
     concept: {
       uuid: order.concept?.uuid || REFERRAL_CONCEPT_UUID,
-      display: order.concept?.display || order.display,
+      display: order.concept?.display || order.display || fallbackDisplay,
     },
     urgency: (order.urgency as OrderUrgency) || 'ROUTINE',
     scheduledDate: order.scheduledDate ? new Date(order.scheduledDate) : null,
@@ -59,9 +65,9 @@ export function buildReferralBasketItemFromOrder(
     orderReasonNonCoded: order.orderReasonNonCoded || '',
     commentToFulfiller: order.commentToFulfiller || '',
     destinationDepartmentUuid: order.referredToLocation?.uuid || undefined,
-    destinationDepartmentName: order.referredToLocation?.display || '',
+    destinationDepartmentName: departmentName,
     destinationProviderUuid: order.referredToProvider?.uuid || null,
-    destinationProviderName: order.referredToProvider?.display || null,
+    destinationProviderName: providerName || null,
     visit: order.encounter?.visit,
   };
 }

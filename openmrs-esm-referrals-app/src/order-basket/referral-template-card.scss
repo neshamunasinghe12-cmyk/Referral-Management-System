@@ -21,6 +21,13 @@
   margin-bottom: layout.$spacing-04;
 }
 
+.titleGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: layout.$spacing-03;
+}
+
 .templateTitle {
   @include type.type-style('heading-compact-01');
   color: colors.$gray-70;

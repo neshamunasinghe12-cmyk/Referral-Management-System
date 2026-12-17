@@ -68,7 +68,7 @@ const ReferralBasketItemTile: React.FC<ReferralBasketTileProps> = ({
           {badge.label}
         </span>
         <br />
-        <span className={styles.tileName}>{orderBasketItem.concept?.display || orderBasketItem.display}</span>
+        <span className={styles.tileName}>{orderBasketItem.display || orderBasketItem.concept?.display}</span>
         {!!orderBasketItem.orderError && (
           <div className={styles.orderErrorText}>
             <WarningIcon size={16} />

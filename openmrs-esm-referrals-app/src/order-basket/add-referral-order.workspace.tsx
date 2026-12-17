@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Button, ContentSwitcher, Search, Switch } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeftIcon, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
+import { ArrowLeftIcon, launchWorkspace2, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import {
   type OrderBasketWindowProps,
   type PatientWorkspaceGroupProps,
@@ -12,6 +12,7 @@ import {
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
 } from '../resources/referral-order-post-data';
+import { usePatientReferralOrders } from '../resources/referral-orders.resource';
 import { useReferralLocations } from '../resources/referral-providers.resource';
 import {
   createReferralOrderFromTemplate,
@@ -40,6 +41,7 @@ export interface AddReferralOrderWorkspaceProps
 
 export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps> = ({
   workspaceProps,
+  windowProps,
   groupProps,
   patient: directPatient,
   order: directOrder,
@@ -66,6 +68,58 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
 
   const { locations } = useReferralLocations();
   const { customTemplates: savedCustomTemplates, mutate: mutateCustomTemplates } = useCustomReferralTemplates();
+  const { referrals: patientReferrals } = usePatientReferralOrders(patient?.id, 100);
+
+  const activeReferredDepartments = useMemo(() => {
+    const uuids = new Set<string>();
+    const names = new Set<string>();
+
+    patientReferrals.forEach((ref) => {
+      if (ref.fulfillerStatus === 'COMPLETED' || ref.fulfillerStatus === 'DECLINED') {
+        return;
+      }
+      if (ref.referredToLocation?.uuid) {
+        uuids.add(ref.referredToLocation.uuid);
+      }
+      if (ref.referredToLocation?.display) {
+        names.add(ref.referredToLocation.display.trim().toLowerCase());
+      }
+    });
+
+    orders.forEach((item) => {
+      if (item.action === 'DISCONTINUE') {
+        return;
+      }
+      const locUuid = item.destinationDepartmentUuid || item.destinationLocationUuid;
+      if (locUuid) {
+        uuids.add(locUuid);
+      }
+      if (item.destinationDepartmentName) {
+        names.add(item.destinationDepartmentName.trim().toLowerCase());
+      }
+    });
+
+    return { uuids, names };
+  }, [patientReferrals, orders]);
+
+  const isTemplateAlreadyReferred = useCallback(
+    (template: ReferralTemplate) => {
+      if (template.id === 'blank-referral') {
+        return false;
+      }
+      if (template.defaultDepartmentUuid && activeReferredDepartments.uuids.has(template.defaultDepartmentUuid)) {
+        return true;
+      }
+      if (
+        template.defaultDepartmentName &&
+        activeReferredDepartments.names.has(template.defaultDepartmentName.trim().toLowerCase())
+      ) {
+        return true;
+      }
+      return false;
+    },
+    [activeReferredDepartments],
+  );
 
   const templates = useMemo(() => {
     return getAvailableReferralTemplates(searchQuery, categoryFilter, locations, savedCustomTemplates);
@@ -73,6 +127,14 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
 
   const customTemplates = useMemo(() => templates.filter((t) => t.isCustom), [templates]);
   const standardTemplates = useMemo(() => templates.filter((t) => !t.isCustom), [templates]);
+
+  const returnToOrderBasket = useCallback(
+    async (discardUnsavedChanges = true) => {
+      await closeWorkspace({ discardUnsavedChanges });
+      void launchWorkspace2('order-basket', {}, windowProps, groupProps);
+    },
+    [closeWorkspace, windowProps, groupProps],
+  );
 
   // 1-Click "Add to basket" from template card
   const handleDirectAddToBasket = useCallback(
@@ -83,9 +145,9 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
         title: t('referralAddedToBasket', 'Referral added to order basket'),
         kind: 'success',
       });
-      closeWorkspace({ discardUnsavedChanges: true });
+      void returnToOrderBasket(true);
     },
-    [orders, setOrders, visitContext, closeWorkspace, t],
+    [orders, setOrders, visitContext, returnToOrderBasket, t],
   );
 
   // "Order form ->" clicked
@@ -117,9 +179,9 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
         title: t('referralAddedToBasket', 'Referral order added to basket'),
         kind: 'success',
       });
-      closeWorkspace({ discardUnsavedChanges: true });
+      void returnToOrderBasket(true);
     },
-    [order, orders, setOrders, closeWorkspace, t],
+    [order, orders, setOrders, returnToOrderBasket, t],
   );
 
   // Delete custom template
@@ -165,7 +227,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
               size="sm"
               className={styles.backButton}
               renderIcon={(props) => <ArrowLeftIcon size={16} {...props} />}
-              onClick={() => closeWorkspace()}
+              onClick={() => void returnToOrderBasket(false)}
             >
               {t('backToOrderBasket', 'Back to order basket')}
             </Button>
@@ -212,6 +274,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
                     <ReferralTemplateCard
                       key={template.id}
                       template={template}
+                      isAlreadyReferred={isTemplateAlreadyReferred(template)}
                       onDirectAddToBasket={handleDirectAddToBasket}
                       onOpenOrderForm={handleOpenOrderForm}
                       onDeleteCustomTemplate={handleDeleteCustomTemplate}
@@ -228,6 +291,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
                     <ReferralTemplateCard
                       key={template.id}
                       template={template}
+                      isAlreadyReferred={isTemplateAlreadyReferred(template)}
                       onDirectAddToBasket={handleDirectAddToBasket}
                       onOpenOrderForm={handleOpenOrderForm}
                     />

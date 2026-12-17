@@ -76,6 +76,20 @@
     </insert>
   </changeSet>
 
+  <changeSet id="referrals-add-template-prefill-columns-2026-12-16" author="Naveen Heshan">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <columnExists tableName="referral_template" columnName="default_provider_uuid" />
+      </not>
+    </preConditions>
+
+    <addColumn tableName="referral_template">
+      <column name="default_provider_uuid" type="VARCHAR(38)" />
+      <column name="default_provider_name" type="VARCHAR(255)" />
+      <column name="default_clinical_reason" type="VARCHAR(500)" />
+    </addColumn>
+  </changeSet>
+
   <changeSet id="referrals-create-counter-referral-2026-12-16" author="referrals-module">
     <preConditions onFail="MARK_RAN">
       <not>

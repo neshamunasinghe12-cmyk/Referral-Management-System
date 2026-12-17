@@ -19,6 +19,12 @@ public class ReferralTemplate extends BaseOpenmrsMetadata {
 
 	private String defaultDepartmentUuid;
 
+	private String defaultProviderUuid;
+
+	private String defaultProviderName;
+
+	private String defaultClinicalReason;
+
 	private String clinicalNotesTemplate;
 
 	@Override
@@ -69,6 +75,30 @@ public class ReferralTemplate extends BaseOpenmrsMetadata {
 
 	public void setDefaultDepartmentUuid(String defaultDepartmentUuid) {
 		this.defaultDepartmentUuid = defaultDepartmentUuid;
+	}
+
+	public String getDefaultProviderUuid() {
+		return defaultProviderUuid;
+	}
+
+	public void setDefaultProviderUuid(String defaultProviderUuid) {
+		this.defaultProviderUuid = defaultProviderUuid;
+	}
+
+	public String getDefaultProviderName() {
+		return defaultProviderName;
+	}
+
+	public void setDefaultProviderName(String defaultProviderName) {
+		this.defaultProviderName = defaultProviderName;
+	}
+
+	public String getDefaultClinicalReason() {
+		return defaultClinicalReason;
+	}
+
+	public void setDefaultClinicalReason(String defaultClinicalReason) {
+		this.defaultClinicalReason = defaultClinicalReason;
 	}
 
 	public String getClinicalNotesTemplate() {

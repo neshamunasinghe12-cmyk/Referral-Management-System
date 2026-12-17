@@ -18,6 +18,9 @@ export interface ReferralTemplate {
   defaultUrgency: OrderUrgency;
   defaultDepartmentName?: string;
   defaultDepartmentUuid?: string;
+  defaultProviderUuid?: string;
+  defaultProviderName?: string;
+  defaultClinicalReason?: string;
   clinicalNotesTemplate?: string;
   conceptUuid?: string;
 }
@@ -86,6 +89,9 @@ interface RestReferralTemplate {
   defaultUrgency?: string;
   defaultDepartmentName?: string;
   defaultDepartmentUuid?: string;
+  defaultProviderUuid?: string;
+  defaultProviderName?: string;
+  defaultClinicalReason?: string;
   clinicalNotesTemplate?: string;
   retired?: boolean;
 }
@@ -104,6 +110,9 @@ function mapRestReferralTemplate(item: RestReferralTemplate): ReferralTemplate {
     defaultUrgency: (item.defaultUrgency as OrderUrgency) || 'ROUTINE',
     defaultDepartmentName: item.defaultDepartmentName,
     defaultDepartmentUuid: item.defaultDepartmentUuid,
+    defaultProviderUuid: item.defaultProviderUuid,
+    defaultProviderName: item.defaultProviderName,
+    defaultClinicalReason: item.defaultClinicalReason || '',
     clinicalNotesTemplate: item.clinicalNotesTemplate || '',
   };
 }
@@ -148,6 +157,9 @@ export async function saveCustomReferralTemplate(
       defaultUrgency: template.defaultUrgency || 'ROUTINE',
       defaultDepartmentName: template.defaultDepartmentName || null,
       defaultDepartmentUuid: template.defaultDepartmentUuid || null,
+      defaultProviderUuid: template.defaultProviderUuid || null,
+      defaultProviderName: template.defaultProviderName || null,
+      defaultClinicalReason: template.defaultClinicalReason || '',
       clinicalNotesTemplate: template.clinicalNotesTemplate || '',
     }),
   });
@@ -299,9 +311,11 @@ export function createReferralOrderFromTemplate(
       display,
     },
     instructions: template.isCustom ? template.clinicalNotesTemplate || '' : '',
-    orderReasonNonCoded: '',
+    orderReasonNonCoded: template.isCustom ? template.defaultClinicalReason || '' : '',
     destinationDepartmentName: template.defaultDepartmentName,
     destinationDepartmentUuid: template.defaultDepartmentUuid,
+    destinationProviderUuid: template.isCustom ? template.defaultProviderUuid || null : null,
+    destinationProviderName: template.isCustom ? template.defaultProviderName || null : null,
     visit,
     isOrderIncomplete: true,
   };

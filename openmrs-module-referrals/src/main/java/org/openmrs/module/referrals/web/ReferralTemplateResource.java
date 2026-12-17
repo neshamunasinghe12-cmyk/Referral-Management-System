@@ -95,6 +95,9 @@ public class ReferralTemplateResource extends MetadataDelegatingCrudResource<Ref
 			description.addProperty("defaultUrgency");
 			description.addProperty("defaultDepartmentName");
 			description.addProperty("defaultDepartmentUuid");
+			description.addProperty("defaultProviderUuid");
+			description.addProperty("defaultProviderName");
+			description.addProperty("defaultClinicalReason");
 			description.addProperty("clinicalNotesTemplate");
 			description.addProperty("retired");
 			description.addSelfLink();
@@ -110,6 +113,9 @@ public class ReferralTemplateResource extends MetadataDelegatingCrudResource<Ref
 			description.addProperty("defaultUrgency");
 			description.addProperty("defaultDepartmentName");
 			description.addProperty("defaultDepartmentUuid");
+			description.addProperty("defaultProviderUuid");
+			description.addProperty("defaultProviderName");
+			description.addProperty("defaultClinicalReason");
 			description.addProperty("clinicalNotesTemplate");
 			description.addProperty("creator", Representation.REF);
 			description.addProperty("retired");
@@ -129,6 +135,9 @@ public class ReferralTemplateResource extends MetadataDelegatingCrudResource<Ref
 		description.addProperty("defaultUrgency");
 		description.addProperty("defaultDepartmentName");
 		description.addProperty("defaultDepartmentUuid");
+		description.addProperty("defaultProviderUuid");
+		description.addProperty("defaultProviderName");
+		description.addProperty("defaultClinicalReason");
 		description.addProperty("clinicalNotesTemplate");
 		return description;
 	}
