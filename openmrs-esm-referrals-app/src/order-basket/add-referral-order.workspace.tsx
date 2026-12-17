@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeftIcon, showSnackbar, Workspace2, type Workspace2DefinitionProps } from '@openmrs/esm-framework';
 import {
   type OrderBasketWindowProps,
-  type SharedWorkspaceGroupProps,
+  type PatientWorkspaceGroupProps,
   useOrderBasket,
 } from '@openmrs/esm-patient-common-lib';
 import {
@@ -32,7 +32,7 @@ export interface AddReferralOrderWorkspaceProps
   extends Workspace2DefinitionProps<
     AddReferralOrderWorkspaceParams,
     OrderBasketWindowProps,
-    SharedWorkspaceGroupProps
+    PatientWorkspaceGroupProps
   > {
   patient?: fhir.Patient;
   order?: ReferralOrderBasketItem;
@@ -40,16 +40,14 @@ export interface AddReferralOrderWorkspaceProps
 
 export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps> = ({
   workspaceProps,
-  windowProps,
   groupProps,
   patient: directPatient,
   order: directOrder,
   closeWorkspace,
 }) => {
   const { t } = useTranslation();
-  const patient = windowProps?.patient ?? groupProps?.patient ?? directPatient;
-  const visitContext =
-    windowProps?.visitContext !== undefined ? windowProps.visitContext : (groupProps?.activeVisit ?? null);
+  const patient = groupProps?.patient ?? directPatient;
+  const visitContext = groupProps?.visitContext ?? null;
   const order = workspaceProps?.order ?? directOrder;
 
   const { orders, setOrders } = useOrderBasket<ReferralOrderBasketItem>(

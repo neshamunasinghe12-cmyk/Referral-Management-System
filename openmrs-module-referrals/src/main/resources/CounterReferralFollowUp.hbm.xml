@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC
+    "-//Hibernate/Hibernate Mapping DTD 3.0//EN"
+    "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+<hibernate-mapping>
+  <class name="org.openmrs.module.referrals.api.model.CounterReferralFollowUp" table="referral_counter_referral_followup">
+    <id name="followUpId" type="java.lang.Integer" column="followup_id">
+      <generator class="native" />
+    </id>
+
+    <property name="uuid" type="java.lang.String" column="uuid" length="38" not-null="true" unique="true" />
+    <many-to-one name="counterReferral" class="org.openmrs.module.referrals.api.model.CounterReferral" column="counter_referral_id" />
+    <many-to-one name="referralOrder" class="org.openmrs.Order" column="referral_order_id" />
+    <many-to-one name="patient" class="org.openmrs.Patient" column="patient_id" not-null="true" />
+    <many-to-one name="sendingProvider" class="org.openmrs.Provider" column="sending_provider_id" />
+    <many-to-one name="receivingProvider" class="org.openmrs.Provider" column="receiving_provider_id" />
+    <many-to-one name="sendingLocation" class="org.openmrs.Location" column="sending_location_id" />
+    <many-to-one name="receivingLocation" class="org.openmrs.Location" column="receiving_location_id" />
+
+    <property name="reviewedChecklist" type="java.lang.String" column="reviewed_checklist" length="255" />
+    <property name="followUpNotes" type="text" column="follow_up_notes" />
+    <property name="nextStep" type="java.lang.String" column="next_step" length="255" />
+    <property name="followUpRequired" type="java.lang.Boolean" column="follow_up_required" length="1" />
+    <property name="recommendedPeriod" type="java.lang.String" column="recommended_period" length="100" />
+    <property name="status" type="java.lang.String" column="status" length="30" not-null="true" />
+    <property name="responseNotes" type="text" column="response_notes" />
+
+    <many-to-one name="respondedBy" class="org.openmrs.User" column="responded_by" />
+    <property name="dateResponded" type="java.util.Date" column="date_responded" length="19" />
+    <property name="dateSent" type="java.util.Date" column="date_sent" not-null="true" length="19" />
+
+    <many-to-one name="creator" class="org.openmrs.User" column="creator" not-null="true" />
+    <property name="dateCreated" type="java.util.Date" column="date_created" not-null="true" length="19" />
+    <many-to-one name="changedBy" class="org.openmrs.User" column="changed_by" />
+    <property name="dateChanged" type="java.util.Date" column="date_changed" length="19" />
+
+    <property name="voided" type="java.lang.Boolean" column="voided" length="1" not-null="true" />
+    <many-to-one name="voidedBy" class="org.openmrs.User" column="voided_by" />
+    <property name="dateVoided" type="java.util.Date" column="date_voided" length="19" />
+    <property name="voidReason" type="java.lang.String" column="void_reason" length="255" />
+  </class>
+</hibernate-mapping>
