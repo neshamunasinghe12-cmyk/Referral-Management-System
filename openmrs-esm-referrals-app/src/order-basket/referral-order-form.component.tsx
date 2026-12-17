@@ -20,6 +20,7 @@ import {
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
 } from '../resources/referral-order-post-data';
+import { usePatientReferralOrders } from '../resources/referral-orders.resource';
 import {
   getLocationLabel,
   getProviderLabel,
@@ -53,6 +54,7 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
   const session = useSession();
 
   const { locations, isLoading: isLoadingLocations } = useReferralLocations();
+  const { referrals: patientReferrals } = usePatientReferralOrders(patient?.id, 100);
 
   const [selectedLocationUuid, setSelectedLocationUuid] = useState<string>(
     initialTemplate?.defaultDepartmentUuid ||
@@ -347,6 +349,26 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
               </>
             )}
           </Select>
+
+          {!initialOrder &&
+            Boolean(selectedLocationUuid) &&
+            patientReferrals.some(
+              (ref) =>
+                ref.fulfillerStatus !== 'COMPLETED' &&
+                ref.fulfillerStatus !== 'DECLINED' &&
+                ref.referredToLocation?.uuid === selectedLocationUuid,
+            ) && (
+              <InlineNotification
+                kind="warning"
+                title={t('alreadyReferredTitle', 'Active referral exists')}
+                subtitle={t(
+                  'alreadyReferredWarning',
+                  'This patient already has an active referral to this department.',
+                )}
+                lowContrast
+                hideCloseButton
+              />
+            )}
 
           <ComboBox
             id="referred-to-doctor"

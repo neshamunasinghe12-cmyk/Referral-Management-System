@@ -12,6 +12,7 @@ import {
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
 } from '../resources/referral-order-post-data';
+import { usePatientReferralOrders } from '../resources/referral-orders.resource';
 import { useReferralLocations } from '../resources/referral-providers.resource';
 import {
   createReferralOrderFromTemplate,
@@ -68,6 +69,58 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
 
   const { locations } = useReferralLocations();
   const { customTemplates: savedCustomTemplates, mutate: mutateCustomTemplates } = useCustomReferralTemplates();
+  const { referrals: patientReferrals } = usePatientReferralOrders(patient?.id, 100);
+
+  const activeReferredDepartments = useMemo(() => {
+    const uuids = new Set<string>();
+    const names = new Set<string>();
+
+    patientReferrals.forEach((ref) => {
+      if (ref.fulfillerStatus === 'COMPLETED' || ref.fulfillerStatus === 'DECLINED') {
+        return;
+      }
+      if (ref.referredToLocation?.uuid) {
+        uuids.add(ref.referredToLocation.uuid);
+      }
+      if (ref.referredToLocation?.display) {
+        names.add(ref.referredToLocation.display.trim().toLowerCase());
+      }
+    });
+
+    orders.forEach((item) => {
+      if (item.action === 'DISCONTINUE') {
+        return;
+      }
+      const locUuid = item.destinationDepartmentUuid || item.destinationLocationUuid;
+      if (locUuid) {
+        uuids.add(locUuid);
+      }
+      if (item.destinationDepartmentName) {
+        names.add(item.destinationDepartmentName.trim().toLowerCase());
+      }
+    });
+
+    return { uuids, names };
+  }, [patientReferrals, orders]);
+
+  const isTemplateAlreadyReferred = useCallback(
+    (template: ReferralTemplate) => {
+      if (template.id === 'blank-referral') {
+        return false;
+      }
+      if (template.defaultDepartmentUuid && activeReferredDepartments.uuids.has(template.defaultDepartmentUuid)) {
+        return true;
+      }
+      if (
+        template.defaultDepartmentName &&
+        activeReferredDepartments.names.has(template.defaultDepartmentName.trim().toLowerCase())
+      ) {
+        return true;
+      }
+      return false;
+    },
+    [activeReferredDepartments],
+  );
 
   const templates = useMemo(() => {
     return getAvailableReferralTemplates(searchQuery, categoryFilter, locations, savedCustomTemplates);
@@ -214,6 +267,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
                     <ReferralTemplateCard
                       key={template.id}
                       template={template}
+                      isAlreadyReferred={isTemplateAlreadyReferred(template)}
                       onDirectAddToBasket={handleDirectAddToBasket}
                       onOpenOrderForm={handleOpenOrderForm}
                       onDeleteCustomTemplate={handleDeleteCustomTemplate}
@@ -230,6 +284,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
                     <ReferralTemplateCard
                       key={template.id}
                       template={template}
+                      isAlreadyReferred={isTemplateAlreadyReferred(template)}
                       onDirectAddToBasket={handleDirectAddToBasket}
                       onOpenOrderForm={handleOpenOrderForm}
                     />

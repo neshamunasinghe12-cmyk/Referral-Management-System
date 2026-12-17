@@ -1,5 +1,5 @@
 import React, { type ComponentProps } from 'react';
-import { Button, Tile } from '@carbon/react';
+import { Button, Tag, Tile } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRightIcon, ShoppingCartIcon, TrashCanIcon, useLayoutType } from '@openmrs/esm-framework';
 import { type ReferralTemplate } from '../resources/referral-templates.resource';
@@ -7,6 +7,7 @@ import styles from './referral-template-card.scss';
 
 export interface ReferralTemplateCardProps {
   template: ReferralTemplate;
+  isAlreadyReferred?: boolean;
   onDirectAddToBasket: (template: ReferralTemplate) => void;
   onOpenOrderForm: (template: ReferralTemplate) => void;
   onDeleteCustomTemplate?: (templateId: string) => void;
@@ -14,6 +15,7 @@ export interface ReferralTemplateCardProps {
 
 export const ReferralTemplateCard: React.FC<ReferralTemplateCardProps> = ({
   template,
+  isAlreadyReferred = false,
   onDirectAddToBasket,
   onOpenOrderForm,
   onDeleteCustomTemplate,
@@ -26,7 +28,14 @@ export const ReferralTemplateCard: React.FC<ReferralTemplateCardProps> = ({
   return (
     <Tile className={styles.templateCard}>
       <div className={styles.headerRow}>
-        <h4 className={styles.templateTitle}>{template.name}</h4>
+        <div className={styles.titleGroup}>
+          <h4 className={styles.templateTitle}>{template.name}</h4>
+          {!isBlank && isAlreadyReferred && (
+            <Tag type="green" size="sm">
+              {t('alreadyReferred', 'Already referred')}
+            </Tag>
+          )}
+        </div>
         {template.isCustom && onDeleteCustomTemplate && (
           <Button
             hasIconOnly
@@ -49,6 +58,7 @@ export const ReferralTemplateCard: React.FC<ReferralTemplateCardProps> = ({
             className={styles.actionBtn}
             kind="ghost"
             size={buttonSize}
+            disabled={isAlreadyReferred}
             renderIcon={(props: ComponentProps<typeof ShoppingCartIcon>) => <ShoppingCartIcon size={16} {...props} />}
             onClick={() => onDirectAddToBasket(template)}
           >
@@ -60,6 +70,7 @@ export const ReferralTemplateCard: React.FC<ReferralTemplateCardProps> = ({
           className={styles.actionBtn}
           kind="ghost"
           size={buttonSize}
+          disabled={!isBlank && isAlreadyReferred}
           renderIcon={(props: ComponentProps<typeof ArrowRightIcon>) => <ArrowRightIcon size={16} {...props} />}
           onClick={() => onOpenOrderForm(template)}
         >
