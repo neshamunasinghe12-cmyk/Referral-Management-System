@@ -1,0 +1,376 @@
+.pageContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 82rem;
+}
+
+.breadcrumbBar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+  flex-wrap: wrap;
+}
+
+.breadcrumbLink {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: var(--cds-text-secondary, #525252);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--brand-color-1, #005d5d);
+    text-decoration: underline;
+  }
+}
+
+.breadcrumbCurrent {
+  color: var(--cds-text-primary, #161616);
+  font-weight: 500;
+}
+
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pageTitle {
+  font-size: 1.5rem;
+  font-weight: 400;
+  color: var(--cds-text-primary, #161616);
+  margin: 0 0 0.25rem;
+}
+
+.pageSubtitle {
+  font-size: 0.875rem;
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+}
+
+.topStripCard {
+  background-color: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+}
+
+.topStripLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.counterReferralCode {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--brand-color-1, #005d5d);
+  margin: 0;
+}
+
+.originalRefSubtext {
+  font-size: 0.8125rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.topStripRight {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.statusAwaiting {
+  background-color: #fdf0d5;
+  color: #9c5700;
+}
+
+.statusAcknowledged {
+  background-color: #d9f2ee;
+  color: #005d5d;
+}
+
+.mainGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.95fr) minmax(19rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.leftColumn,
+.rightColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sectionCard {
+  background-color: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.cardHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cardTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+  margin: 0;
+}
+
+.cardSubtitle {
+  font-size: 0.8125rem;
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+}
+
+.feedbackMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.twoColSubGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+
+.metaItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.metaLabel {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.metaValue {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--cds-text-primary, #161616);
+}
+
+.summaryBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.25rem;
+}
+
+.summaryText {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--cds-text-primary, #161616);
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.checklistGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.noteFieldWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fieldLabel {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+}
+
+.optionalTag {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.nextStepRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  align-items: end;
+}
+
+.toggleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.toggleButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toggleOption {
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--cds-text-secondary, #525252);
+  border-radius: 9999px;
+  padding: 0.375rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggleOptionActive {
+  background-color: #d9f2ee;
+  color: var(--brand-color-1, #005d5d);
+}
+
+.clinicianRow {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.avatarCircle {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background-color: #d9f2ee;
+  color: var(--brand-color-1, #005d5d);
+  font-size: 0.875rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.clinicianMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.clinicianName {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+}
+
+.clinicianDetail {
+  font-size: 0.8125rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.bulletList {
+  margin: 0;
+  padding-left: 1.125rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  color: var(--cds-text-secondary, #525252);
+
+  li::marker {
+    color: var(--brand-color-1, #005d5d);
+  }
+}
+
+.historyEntry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.historyTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+  margin: 0;
+}
+
+.historyMeta {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+}
+
+.footerCard {
+  background-color: var(--cds-layer-01, #ffffff);
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.footerNote {
+  font-size: 0.8125rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.footerButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.pageBottomDisclaimer {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+  margin: 0;
+}
+
+@media (max-width: 1056px) {
+  .mainGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 672px) {
+  .feedbackMetaGrid,
+  .nextStepRow {
+    grid-template-columns: 1fr;
+  }
+}

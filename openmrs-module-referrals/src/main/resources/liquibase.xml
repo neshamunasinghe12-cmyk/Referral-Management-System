@@ -90,4 +90,222 @@
     </addColumn>
   </changeSet>
 
+  <changeSet id="referrals-create-counter-referral-2026-12-16" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="referral_counter_referral" />
+      </not>
+    </preConditions>
+
+    <createTable tableName="referral_counter_referral">
+      <column name="counter_referral_id" type="INT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="uuid" type="CHAR(38)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="referral_order_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_counter_referral_order" references="orders(order_id)" />
+      </column>
+      <column name="patient_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_counter_referral_patient" references="patient(patient_id)" />
+      </column>
+      <column name="sending_provider_id" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_sending_provider" references="provider(provider_id)" />
+      </column>
+      <column name="receiving_provider_id" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_receiving_provider" references="provider(provider_id)" />
+      </column>
+      <column name="sending_location_id" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_sending_location" references="location(location_id)" />
+      </column>
+      <column name="receiving_location_id" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_receiving_location" references="location(location_id)" />
+      </column>
+      <column name="direction" type="VARCHAR(20)" defaultValue="SENT">
+        <constraints nullable="false" />
+      </column>
+      <column name="clinical_findings" type="TEXT">
+        <constraints nullable="false" />
+      </column>
+      <column name="treatment_provided" type="TEXT" />
+      <column name="follow_up_recommendations" type="TEXT">
+        <constraints nullable="false" />
+      </column>
+      <column name="medications_summary" type="TEXT" />
+      <column name="status" type="VARCHAR(30)" defaultValue="SUBMITTED">
+        <constraints nullable="false" />
+      </column>
+      <column name="review_notes" type="TEXT" />
+      <column name="reviewed_by" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_reviewed_by" references="users(user_id)" />
+      </column>
+      <column name="date_reviewed" type="DATETIME" />
+      <column name="date_sent" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="creator" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_counter_referral_creator" references="users(user_id)" />
+      </column>
+      <column name="date_created" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="changed_by" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_changed_by" references="users(user_id)" />
+      </column>
+      <column name="date_changed" type="DATETIME" />
+      <column name="voided" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+      <column name="voided_by" type="INT">
+        <constraints foreignKeyName="fk_counter_referral_voided_by" references="users(user_id)" />
+      </column>
+      <column name="date_voided" type="DATETIME" />
+      <column name="void_reason" type="VARCHAR(255)" />
+    </createTable>
+
+    <createIndex indexName="idx_counter_referral_order" tableName="referral_counter_referral">
+      <column name="referral_order_id" />
+      <column name="voided" />
+    </createIndex>
+    <createIndex indexName="idx_counter_referral_patient_status" tableName="referral_counter_referral">
+      <column name="patient_id" />
+      <column name="status" />
+    </createIndex>
+  </changeSet>
+
+  <changeSet id="referrals-add-counter-referral-clinical-fields-2026-12-16" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="referral_counter_referral" />
+      <not>
+        <columnExists tableName="referral_counter_referral" columnName="investigations_results" />
+      </not>
+    </preConditions>
+
+    <addColumn tableName="referral_counter_referral">
+      <column name="investigations_results" type="TEXT" />
+      <column name="final_diagnosis" type="VARCHAR(500)" />
+      <column name="suggested_follow_up_service" type="VARCHAR(255)" />
+      <column name="recommended_follow_up_period" type="VARCHAR(100)" />
+      <column name="referral_outcome" type="VARCHAR(60)" />
+    </addColumn>
+  </changeSet>
+
+  <changeSet id="referrals-add-counter-referral-ack-fields-2026-12-16" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="referral_counter_referral" />
+      <not>
+        <columnExists tableName="referral_counter_referral" columnName="reviewed_checklist" />
+      </not>
+    </preConditions>
+
+    <addColumn tableName="referral_counter_referral">
+      <column name="reviewed_checklist" type="VARCHAR(255)" />
+      <column name="acknowledgement_next_step" type="VARCHAR(255)" />
+      <column name="follow_up_required" type="BOOLEAN" />
+    </addColumn>
+  </changeSet>
+
+  <changeSet id="referrals-make-counter-referral-order-nullable-2026-12-16" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="referral_counter_referral" />
+    </preConditions>
+
+    <dropNotNullConstraint tableName="referral_counter_referral" columnName="referral_order_id" columnDataType="INT" />
+  </changeSet>
+
+  <changeSet id="referrals-add-counter-referral-acknowledged-flag-2026-12-17" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="referral_counter_referral" />
+      <not>
+        <columnExists tableName="referral_counter_referral" columnName="acknowledged" />
+      </not>
+    </preConditions>
+
+    <addColumn tableName="referral_counter_referral">
+      <column name="acknowledged" type="BOOLEAN" defaultValueBoolean="false" />
+    </addColumn>
+  </changeSet>
+
+  <changeSet id="referrals-create-counter-referral-followup-2026-12-17" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="referral_counter_referral_followup" />
+      </not>
+    </preConditions>
+
+    <createTable tableName="referral_counter_referral_followup">
+      <column name="followup_id" type="INT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="uuid" type="CHAR(38)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="counter_referral_id" type="INT">
+        <constraints foreignKeyName="fk_followup_counter_referral" references="referral_counter_referral(counter_referral_id)" />
+      </column>
+      <column name="referral_order_id" type="INT">
+        <constraints foreignKeyName="fk_followup_referral_order" references="orders(order_id)" />
+      </column>
+      <column name="patient_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_followup_patient" references="patient(patient_id)" />
+      </column>
+      <column name="sending_provider_id" type="INT">
+        <constraints foreignKeyName="fk_followup_sending_provider" references="provider(provider_id)" />
+      </column>
+      <column name="receiving_provider_id" type="INT">
+        <constraints foreignKeyName="fk_followup_receiving_provider" references="provider(provider_id)" />
+      </column>
+      <column name="sending_location_id" type="INT">
+        <constraints foreignKeyName="fk_followup_sending_location" references="location(location_id)" />
+      </column>
+      <column name="receiving_location_id" type="INT">
+        <constraints foreignKeyName="fk_followup_receiving_location" references="location(location_id)" />
+      </column>
+      <column name="reviewed_checklist" type="VARCHAR(255)" />
+      <column name="follow_up_notes" type="TEXT" />
+      <column name="next_step" type="VARCHAR(255)" />
+      <column name="follow_up_required" type="BOOLEAN" defaultValueBoolean="true" />
+      <column name="recommended_period" type="VARCHAR(100)" />
+      <column name="status" type="VARCHAR(30)" defaultValue="REQUESTED">
+        <constraints nullable="false" />
+      </column>
+      <column name="response_notes" type="TEXT" />
+      <column name="responded_by" type="INT">
+        <constraints foreignKeyName="fk_followup_responded_by" references="users(user_id)" />
+      </column>
+      <column name="date_responded" type="DATETIME" />
+      <column name="date_sent" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="creator" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_followup_creator" references="users(user_id)" />
+      </column>
+      <column name="date_created" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="changed_by" type="INT">
+        <constraints foreignKeyName="fk_followup_changed_by" references="users(user_id)" />
+      </column>
+      <column name="date_changed" type="DATETIME" />
+      <column name="voided" type="BOOLEAN" defaultValueBoolean="false">
+        <constraints nullable="false" />
+      </column>
+      <column name="voided_by" type="INT">
+        <constraints foreignKeyName="fk_followup_voided_by" references="users(user_id)" />
+      </column>
+      <column name="date_voided" type="DATETIME" />
+      <column name="void_reason" type="VARCHAR(255)" />
+    </createTable>
+
+    <createIndex indexName="idx_followup_counter_referral" tableName="referral_counter_referral_followup">
+      <column name="counter_referral_id" />
+      <column name="voided" />
+    </createIndex>
+    <createIndex indexName="idx_followup_patient_status" tableName="referral_counter_referral_followup">
+      <column name="patient_id" />
+      <column name="status" />
+    </createIndex>
+  </changeSet>
+
 </databaseChangeLog>
