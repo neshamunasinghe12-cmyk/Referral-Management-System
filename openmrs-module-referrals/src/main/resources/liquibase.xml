@@ -308,4 +308,17 @@
     </createIndex>
   </changeSet>
 
+  <changeSet id="referrals-add-followup-priority-2026-12-20" author="referrals-module">
+    <preConditions onFail="MARK_RAN">
+      <tableExists tableName="referral_counter_referral_followup" />
+      <not>
+        <columnExists tableName="referral_counter_referral_followup" columnName="priority" />
+      </not>
+    </preConditions>
+
+    <addColumn tableName="referral_counter_referral_followup">
+      <column name="priority" type="VARCHAR(30)" defaultValue="ROUTINE" />
+    </addColumn>
+  </changeSet>
+
 </databaseChangeLog>

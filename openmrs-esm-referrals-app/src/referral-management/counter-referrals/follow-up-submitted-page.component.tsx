@@ -1,12 +1,11 @@
 import React from 'react';
-import { Button, DataTableSkeleton, InlineNotification } from '@carbon/react';
+import { Button, DataTableSkeleton, InlineNotification, Tag } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSession } from '@openmrs/esm-framework';
 import {
   formatCounterReferralDate,
   formatCounterReferralDateTime,
-  getAcknowledgementNextStepLabel,
   getPersonInitials,
 } from '../../resources/counter-referrals.resource';
 import {
@@ -14,6 +13,7 @@ import {
   getFollowUpCounterReferralCode,
   getFollowUpDepartment,
   getFollowUpPatientName,
+  getFollowUpPriorityTagProps,
   getFollowUpSenderName,
   useCounterReferralFollowUp,
 } from '../../resources/counter-referral-followups.resource';
@@ -62,9 +62,9 @@ export const FollowUpSubmittedPage: React.FC = () => {
   const facilityName = session?.sessionLocation?.display || t('mainFacilityFallback', 'Clinical Facility');
   const requestedBy = getFollowUpSenderName(followUp);
   const requestedOn = formatCounterReferralDateTime(followUp.dateSent);
-  const nextStepLabel = getAcknowledgementNextStepLabel(followUp.nextStep, t);
+  const priorityProps = getFollowUpPriorityTagProps(followUp.priority, t);
 
-  const followUpDetailsUrl = `/counter-referrals/follow-ups/${encodeURIComponent(followUp.uuid)}`;
+  const followUpDetailsUrl = `/counter-referrals/follow-ups/${encodeURIComponent(followUp.uuid)}?tab=sent`;
   const counterReferralDetailsUrl = followUp.counterReferral?.uuid
     ? `/counter-referrals/${encodeURIComponent(followUp.counterReferral.uuid)}?tab=received`
     : '/counter-referrals';
@@ -96,6 +96,7 @@ export const FollowUpSubmittedPage: React.FC = () => {
 
         <div className={styles.topStripRight}>
           <span className={styles.statusAcknowledged}>{t('followUpStatusPendingResponse', 'Pending Response')}</span>
+          <Tag type={priorityProps.type}>{priorityProps.label}</Tag>
           <div className={styles.metaItem}>
             <span className={styles.metaLabel}>{t('patientUpper', 'PATIENT')}</span>
             <span className={styles.metaValue}>{`${patientName} · ${patientId}`}</span>
@@ -166,6 +167,10 @@ export const FollowUpSubmittedPage: React.FC = () => {
                 <span className={styles.metaLabel}>{t('requestedOnUpper', 'REQUESTED ON')}</span>
                 <span className={styles.metaValue}>{requestedOn}</span>
               </div>
+              <div className={styles.metaItem}>
+                <span className={styles.metaLabel}>{t('priorityUpper', 'PRIORITY')}</span>
+                <Tag type={priorityProps.type}>{priorityProps.label}</Tag>
+              </div>
             </div>
           </section>
 
@@ -185,8 +190,7 @@ export const FollowUpSubmittedPage: React.FC = () => {
                     {t('followUpNextStep1Title', 'Monitor response in Follow-up Records')}
                   </p>
                   <p className={styles.stepDescription}>
-                    {nextStepLabel ||
-                      t('followUpNextStep1Desc', 'Track acknowledgement and clinical response from the receiving team.')}
+                    {t('followUpNextStep1Desc', 'Track acknowledgement and clinical response from the receiving team.')}
                   </p>
                 </div>
               </div>
@@ -225,7 +229,11 @@ export const FollowUpSubmittedPage: React.FC = () => {
               <div className={styles.clinicianMeta}>
                 <span className={styles.clinicianName}>{receivingClinician}</span>
                 <span className={styles.clinicianDetail}>{receivingDepartment}</span>
-                <span className={styles.clinicianDetail}>{facilityName}</span>
+                {facilityName &&
+                  facilityName !== '—' &&
+                  facilityName.trim().toLowerCase() !== receivingDepartment.trim().toLowerCase() && (
+                    <span className={styles.clinicianDetail}>{facilityName}</span>
+                  )}
               </div>
             </div>
           </section>

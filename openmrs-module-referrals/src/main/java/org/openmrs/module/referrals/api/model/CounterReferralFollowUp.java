@@ -42,6 +42,8 @@ public class CounterReferralFollowUp extends BaseOpenmrsData {
 
 	private String recommendedPeriod;
 
+	private String priority = "ROUTINE";
+
 	private String status = "REQUESTED";
 
 	private String responseNotes;
@@ -164,6 +166,14 @@ public class CounterReferralFollowUp extends BaseOpenmrsData {
 
 	public void setRecommendedPeriod(String recommendedPeriod) {
 		this.recommendedPeriod = recommendedPeriod;
+	}
+
+	public String getPriority() {
+		return priority;
+	}
+
+	public void setPriority(String priority) {
+		this.priority = priority;
 	}
 
 	public String getStatus() {

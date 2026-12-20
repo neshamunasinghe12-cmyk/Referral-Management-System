@@ -7,6 +7,29 @@ import {
 } from './counter-referrals.resource';
 
 export type FollowUpStatus = 'REQUESTED' | 'ACKNOWLEDGED' | 'COMPLETED';
+export type FollowUpPriority = 'ROUTINE' | 'URGENT' | 'STAT';
+
+export const FOLLOW_UP_PRIORITY_OPTIONS: Array<{
+  value: FollowUpPriority;
+  labelKey: string;
+  defaultLabel: string;
+}> = [
+  {
+    value: 'ROUTINE',
+    labelKey: 'urgencyRoutine',
+    defaultLabel: 'Routine',
+  },
+  {
+    value: 'URGENT',
+    labelKey: 'priorityUrgent',
+    defaultLabel: 'Urgent',
+  },
+  {
+    value: 'STAT',
+    labelKey: 'urgencyStat',
+    defaultLabel: 'Urgent (STAT)',
+  },
+];
 
 export interface FollowUpCounterReferralSummary {
   uuid: string;
@@ -49,6 +72,7 @@ export interface CounterReferralFollowUpRecord {
   nextStep?: string | null;
   followUpRequired?: boolean | null;
   recommendedPeriod?: string | null;
+  priority?: FollowUpPriority | string | null;
   status: FollowUpStatus;
   responseNotes?: string | null;
   respondedBy?: { uuid: string; display?: string } | null;
@@ -71,6 +95,7 @@ export interface CreateFollowUpPayload {
   nextStep?: string;
   followUpRequired?: boolean;
   recommendedPeriod?: string;
+  priority?: FollowUpPriority;
   status?: FollowUpStatus;
 }
 
@@ -81,12 +106,14 @@ export interface UpdateFollowUpPayload {
   nextStep?: string;
   followUpRequired?: boolean;
   recommendedPeriod?: string;
+  priority?: FollowUpPriority;
 }
 
 export interface FollowUpFilterCriteria {
   searchQuery?: string;
   status?: string;
   department?: string;
+  priority?: string;
 }
 
 interface FollowUpsResponse {
@@ -257,10 +284,18 @@ export function filterFollowUps(
   const query = criteria.searchQuery?.trim().toLowerCase() || '';
   const statusFilter = criteria.status?.trim() || '';
   const departmentFilter = criteria.department?.trim().toLowerCase() || '';
+  const priorityFilter = criteria.priority?.trim().toUpperCase() || '';
 
   return records.filter((record) => {
     if (statusFilter && record.status !== statusFilter) {
       return false;
+    }
+
+    if (priorityFilter) {
+      const recordPriority = (record.priority || 'ROUTINE').trim().toUpperCase();
+      if (recordPriority !== priorityFilter) {
+        return false;
+      }
     }
 
     if (departmentFilter) {
@@ -287,6 +322,32 @@ export function filterFollowUps(
 
     return true;
   });
+}
+
+export function getFollowUpPriorityLabel(
+  priority?: string | null,
+  t?: (key: string, fallback: string) => string,
+): string {
+  const normalized = (priority || 'ROUTINE').trim().toUpperCase();
+  const match = FOLLOW_UP_PRIORITY_OPTIONS.find((opt) => opt.value === normalized);
+  if (!match) {
+    return priority || (t ? t('urgencyRoutine', 'Routine') : 'Routine');
+  }
+  return t ? t(match.labelKey, match.defaultLabel) : match.defaultLabel;
+}
+
+export function getFollowUpPriorityTagProps(
+  priority: string | null | undefined,
+  t: (key: string, fallback: string) => string,
+): { type: 'gray' | 'magenta' | 'red'; label: string } {
+  const normalized = (priority || 'ROUTINE').trim().toUpperCase();
+  if (normalized === 'STAT') {
+    return { type: 'red', label: getFollowUpPriorityLabel('STAT', t) };
+  }
+  if (normalized === 'URGENT') {
+    return { type: 'magenta', label: getFollowUpPriorityLabel('URGENT', t) };
+  }
+  return { type: 'gray', label: getFollowUpPriorityLabel('ROUTINE', t) };
 }
 
 export function getFollowUpStatusDisplay(

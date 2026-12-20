@@ -99,6 +99,12 @@ public class CounterReferralServiceImpl implements CounterReferralService {
 		if (order == null && counterReferral.getPatient() == null) {
 			throw new APIException("A patient or linked referral order is required for a counter-referral.");
 		}
+		if (order != null) {
+			CounterReferral existing = dao.getActiveByReferralOrder(order);
+			if (existing != null && !existing.getUuid().equals(counterReferral.getUuid())) {
+				throw new APIException("A counter-referral has already been created for this referral order.");
+			}
+		}
 		if (StringUtils.isBlank(counterReferral.getClinicalFindings())) {
 			throw new APIException("Clinical findings are required for a counter-referral.");
 		}
