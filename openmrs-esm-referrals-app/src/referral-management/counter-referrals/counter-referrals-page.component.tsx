@@ -31,9 +31,11 @@ import {
   getCounterReferralDisplayId,
   getCounterReferralPatientName,
   getCounterReferralStatusDisplay,
+  isCounterReferralFollowUpNeeded,
   partitionCounterReferrals,
   useCounterReferrals,
 } from '../../resources/counter-referrals.resource';
+import { countUnreadRecords, isRecordUnread, useSeenRecordKeys } from '../../resources/seen-records.resource';
 import FollowUpRecordsSection from './follow-up-records-section.component';
 import styles from './counter-referrals-page.scss';
 
@@ -90,6 +92,13 @@ export const CounterReferralsPage: React.FC = () => {
   const { sent: sentRecords, received: receivedRecords } = useMemo(
     () => partitionCounterReferrals(counterReferrals, sessionContext),
     [counterReferrals, sessionContext],
+  );
+
+  const seenKeys = useSeenRecordKeys(session?.user?.uuid ?? null);
+  const unreadSentCount = useMemo(() => countUnreadRecords(sentRecords, seenKeys), [sentRecords, seenKeys]);
+  const unreadReceivedCount = useMemo(
+    () => countUnreadRecords(receivedRecords, seenKeys),
+    [receivedRecords, seenKeys],
   );
 
   const departmentOptions = useMemo(() => {
@@ -171,6 +180,7 @@ export const CounterReferralsPage: React.FC = () => {
       { key: 'patient', header: t('patientColumn', 'Patient') },
       { key: 'department', header: t('departmentColumn', 'Department') },
       { key: 'dateSent', header: t('dateSentColumn', 'Date Sent') },
+      { key: 'followUp', header: t('followUpColumn', 'Follow-up') },
       { key: 'status', header: t('statusColumn', 'Status') },
       { key: 'actions', header: t('actionsColumn', 'Actions') },
     ],
@@ -185,6 +195,7 @@ export const CounterReferralsPage: React.FC = () => {
         patient: getCounterReferralPatientName(record),
         department: getCounterReferralDepartment(record),
         dateSent: formatCounterReferralDate(record.dateSent),
+        followUp: isCounterReferralFollowUpNeeded(record) ? 'Yes' : 'No',
         status: record.status,
       })),
     [paginatedRecords],
@@ -238,13 +249,13 @@ export const CounterReferralsPage: React.FC = () => {
         </div>
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>{t('sentLabel', 'Sent')}</p>
-          <p className={styles.kpiValue}>{formatCounterReferralCount(metrics.sent)}</p>
-          <p className={styles.kpiHint}>{t('feedbackSubmitted', 'Feedback submitted')}</p>
+          <p className={styles.kpiValue}>{formatCounterReferralCount(unreadSentCount)}</p>
+          <p className={styles.kpiHint}>{t('unreadSentRecords', 'Unread sent')}</p>
         </div>
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>{t('receivedLabel', 'Received')}</p>
-          <p className={styles.kpiValue}>{formatCounterReferralCount(metrics.received)}</p>
-          <p className={styles.kpiHint}>{t('feedbackReceived', 'Feedback received')}</p>
+          <p className={styles.kpiValue}>{formatCounterReferralCount(unreadReceivedCount)}</p>
+          <p className={styles.kpiHint}>{t('unreadReceivedRecords', 'Unread received')}</p>
         </div>
         <div className={styles.kpiCard}>
           <p className={styles.kpiLabel}>{t('needsReviewLabel', 'Needs Review')}</p>
@@ -272,7 +283,7 @@ export const CounterReferralsPage: React.FC = () => {
             className={classNames(styles.tabButton, { [styles.tabButtonActive]: activeTab === 'sent' })}
             onClick={() => handleTabChange('sent')}
           >
-            {t('sentTabCount', 'Sent ({{count}})', { count: sentRecords.length })}
+            {t('sentTabCount', 'Sent ({{count}})', { count: unreadSentCount })}
           </button>
           <button
             type="button"
@@ -281,7 +292,7 @@ export const CounterReferralsPage: React.FC = () => {
             className={classNames(styles.tabButton, { [styles.tabButtonActive]: activeTab === 'received' })}
             onClick={() => handleTabChange('received')}
           >
-            {t('receivedTabCount', 'Received ({{count}})', { count: receivedRecords.length })}
+            {t('receivedTabCount', 'Received ({{count}})', { count: unreadReceivedCount })}
           </button>
         </div>
 
@@ -330,7 +341,7 @@ export const CounterReferralsPage: React.FC = () => {
         </form>
 
         {isLoading ? (
-          <DataTableSkeleton showHeader={false} showToolbar={false} rowCount={3} columnCount={6} />
+          <DataTableSkeleton showHeader={false} showToolbar={false} rowCount={3} columnCount={7} />
         ) : (
           <div className={styles.tableWrapper}>
             <DataTable rows={tableRows} headers={headers} isSortable>
@@ -358,6 +369,7 @@ export const CounterReferralsPage: React.FC = () => {
                       ) : (
                         rows.map((row) => {
                           const record = recordMap.get(row.id);
+                          const unread = record ? isRecordUnread(seenKeys, record.uuid, record.status) : false;
                           const statusMeta = record
                             ? getCounterReferralStatusDisplay(record, activeTab === 'received', t)
                             : {
@@ -365,19 +377,41 @@ export const CounterReferralsPage: React.FC = () => {
                                 label: t('statusPendingAcknowledgement', 'Pending Acknowledgement'),
                               };
                           return (
-                            <TableRow {...getRowProps({ row })} key={row.id}>
+                            <TableRow
+                              {...getRowProps({ row })}
+                              key={row.id}
+                              className={unread ? styles.unreadRow : undefined}
+                            >
                               <TableCell>
-                                <button
-                                  type="button"
-                                  className={styles.referralIdButton}
-                                  onClick={() => record && openDetailsPage(record.uuid)}
-                                >
-                                  {record ? getCounterReferralDisplayId(record) : row.id}
-                                </button>
+                                <div className={styles.idCellContent}>
+                                  {unread && (
+                                    <span
+                                      className={styles.unreadDot}
+                                      title={t('unreadRecord', 'Unread')}
+                                      aria-label={t('unreadRecord', 'Unread')}
+                                    />
+                                  )}
+                                  <button
+                                    type="button"
+                                    className={styles.referralIdButton}
+                                    onClick={() => record && openDetailsPage(record.uuid)}
+                                  >
+                                    {record ? getCounterReferralDisplayId(record) : row.id}
+                                  </button>
+                                </div>
                               </TableCell>
                               <TableCell>{record ? getCounterReferralPatientName(record) : '—'}</TableCell>
                               <TableCell>{record ? getCounterReferralDepartment(record) : '—'}</TableCell>
                               <TableCell>{record ? formatCounterReferralDate(record.dateSent) : '—'}</TableCell>
+                              <TableCell>
+                                {record ? (
+                                  <Tag type={isCounterReferralFollowUpNeeded(record) ? 'teal' : 'gray'}>
+                                    {isCounterReferralFollowUpNeeded(record) ? t('yes', 'Yes') : t('no', 'No')}
+                                  </Tag>
+                                ) : (
+                                  '—'
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <Tag type={statusMeta.tagType}>{statusMeta.label}</Tag>
                               </TableCell>

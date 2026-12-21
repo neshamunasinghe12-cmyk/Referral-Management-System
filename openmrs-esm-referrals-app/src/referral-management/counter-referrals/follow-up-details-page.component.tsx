@@ -1,21 +1,22 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import classNames from 'classnames';
-import { Button, DataTableSkeleton, InlineNotification, TextArea } from '@carbon/react';
+import { Button, DataTableSkeleton, InlineNotification, Tag, TextArea } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { markRecordAsSeen } from '../../resources/seen-records.resource';
 import {
   FEEDBACK_REVIEW_CHECKLIST_ITEMS,
   formatCounterReferralDate,
   formatCounterReferralDateTime,
   formatPatientGender,
-  getAcknowledgementNextStepLabel,
 } from '../../resources/counter-referrals.resource';
 import {
   getFollowUpCode,
   getFollowUpCounterReferralCode,
   getFollowUpDepartment,
   getFollowUpPatientName,
+  getFollowUpPriorityTagProps,
   getFollowUpResponderName,
   getFollowUpSenderName,
   getFollowUpStatusDisplay,
@@ -34,6 +35,12 @@ export const FollowUpDetailsPage: React.FC = () => {
   const { followUp, error, isLoading, mutate } = useCounterReferralFollowUp(followUpUuid);
   const [responseNotes, setResponseNotes] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (followUp) {
+      markRecordAsSeen(session?.user?.uuid, followUp.uuid, followUp.status);
+    }
+  }, [followUp, session?.user?.uuid]);
 
   const handleUpdateStatus = useCallback(
     async (nextStatus: 'ACKNOWLEDGED' | 'COMPLETED') => {
@@ -94,15 +101,20 @@ export const FollowUpDetailsPage: React.FC = () => {
     );
   }
 
+  const tabParam = searchParams.get('tab');
   const isReceivedView =
-    searchParams.get('tab') === 'received' ||
-    isReceivedFollowUp(followUp, {
-      currentUserUuid: session?.user?.uuid ?? null,
-      currentProviderUuid: session?.currentProvider?.uuid ?? null,
-      sessionLocationUuid: session?.sessionLocation?.uuid ?? null,
-    });
+    tabParam === 'received'
+      ? true
+      : tabParam === 'sent'
+        ? false
+        : isReceivedFollowUp(followUp, {
+            currentUserUuid: session?.user?.uuid ?? null,
+            currentProviderUuid: session?.currentProvider?.uuid ?? null,
+            sessionLocationUuid: session?.sessionLocation?.uuid ?? null,
+          });
 
   const statusMeta = getFollowUpStatusDisplay(followUp.status, isReceivedView, t);
+  const priorityProps = getFollowUpPriorityTagProps(followUp.priority, t);
   const statusClass =
     statusMeta.variant === 'completed' || statusMeta.variant === 'acknowledged'
       ? styles.statusReviewed
@@ -120,6 +132,8 @@ export const FollowUpDetailsPage: React.FC = () => {
   const sendingDepartment = followUp.sendingLocation?.display || '—';
   const receivingDepartment = getFollowUpDepartment(followUp, false);
   const senderName = getFollowUpSenderName(followUp);
+  const receivingClinician =
+    followUp.receivingProviderName || followUp.receivingProvider?.display || t('receivingTeam', 'Receiving team');
   const responderName = getFollowUpResponderName(followUp, session?.user?.person?.display || session?.user?.display);
 
   const reviewedChecklistLabels = (followUp.reviewedChecklist || '')
@@ -151,7 +165,10 @@ export const FollowUpDetailsPage: React.FC = () => {
         <div className={styles.idBlock}>
           <span className={styles.metaLabel}>{t('followUpIdUpper', 'FOLLOW-UP ID')}</span>
           <p className={styles.counterReferralCode}>{followUpCode}</p>
-          <span className={classNames(styles.statusPill, statusClass)}>{statusMeta.label}</span>
+          <div className={styles.idBadges}>
+            <span className={classNames(styles.statusPill, statusClass)}>{statusMeta.label}</span>
+            <Tag type={priorityProps.type}>{priorityProps.label}</Tag>
+          </div>
         </div>
 
         <div className={styles.metaItem}>
@@ -229,7 +246,19 @@ export const FollowUpDetailsPage: React.FC = () => {
               <span className={styles.metaLabel}>{t('receivingDepartmentUpper', 'RECEIVING DEPARTMENT')}</span>
               <span className={styles.metaValue}>{receivingDepartment}</span>
             </div>
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>{t('receivingClinicianUpper', 'RECEIVING CLINICIAN')}</span>
+              <span className={styles.metaValue}>{receivingClinician}</span>
+            </div>
           </div>
+          {followUp.counterReferralSummary?.clinicalFindings && (
+            <div className={classNames(styles.findingBlock, styles.findingBlockWithDivider)}>
+              <span className={styles.metaLabel}>
+                {t('counterReferralClinicalSummaryUpper', 'COUNTER-REFERRAL CLINICAL FINDINGS')}
+              </span>
+              <p className={styles.findingText}>{followUp.counterReferralSummary.clinicalFindings}</p>
+            </div>
+          )}
         </section>
       </div>
 
@@ -237,7 +266,7 @@ export const FollowUpDetailsPage: React.FC = () => {
         <div className={styles.cardHeader}>
           <h2 className={styles.cardTitle}>{t('followUpRequestDetailsTitle', 'Follow-up Request Details')}</h2>
           <p className={styles.cardSubtitle}>
-            {t('followUpRequestDetailsSubtitle', 'Instructions, reviewed items, and requested next steps.')}
+            {t('followUpRequestDetailsUpdatedSubtitle', 'Follow-up note, priority, and reviewed feedback items.')}
           </p>
         </div>
 
@@ -247,24 +276,10 @@ export const FollowUpDetailsPage: React.FC = () => {
 
           <div className={styles.clinicalMetaRow}>
             <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>{t('nextStepUpper', 'NEXT STEP')}</span>
-              <span className={styles.metaValue}>
-                {getAcknowledgementNextStepLabel(followUp.nextStep, t) || t('notProvided', 'Not provided')}
-              </span>
-            </div>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>{t('followUpRequiredUpper', 'FOLLOW-UP REQUIRED')}</span>
-              <span className={styles.metaValue}>
-                {followUp.followUpRequired === null || followUp.followUpRequired === undefined
-                  ? t('notProvided', 'Not provided')
-                  : followUp.followUpRequired
-                    ? t('yes', 'Yes')
-                    : t('no', 'No')}
-              </span>
-            </div>
-            <div className={styles.metaItem}>
-              <span className={styles.metaLabel}>{t('recommendedPeriodUpper', 'RECOMMENDED PERIOD')}</span>
-              <span className={styles.metaValue}>{followUp.recommendedPeriod || t('asRecommended', 'As recommended')}</span>
+              <span className={styles.metaLabel}>{t('priorityUpper', 'PRIORITY')}</span>
+              <div>
+                <Tag type={priorityProps.type}>{priorityProps.label}</Tag>
+              </div>
             </div>
           </div>
         </div>

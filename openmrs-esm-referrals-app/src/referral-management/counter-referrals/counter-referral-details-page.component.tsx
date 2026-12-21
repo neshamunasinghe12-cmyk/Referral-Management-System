@@ -1,9 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import classNames from 'classnames';
 import { Button, DataTableSkeleton, InlineNotification } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
+import { markRecordAsSeen } from '../../resources/seen-records.resource';
 import {
   FEEDBACK_REVIEW_CHECKLIST_ITEMS,
   formatCounterReferralDate,
@@ -19,10 +20,17 @@ import {
   getReferralOutcomeLabel,
   getSendingClinicianName,
   hasAcknowledgementData,
+  isCounterReferralFollowUpNeeded,
   isReceivedCounterReferral,
   updateCounterReferral,
   useCounterReferral,
 } from '../../resources/counter-referrals.resource';
+import {
+  getFollowUpCode,
+  getFollowUpPriorityLabel,
+  getFollowUpStatusDisplay,
+  useCounterReferralFollowUps,
+} from '../../resources/counter-referral-followups.resource';
 import styles from './counter-referral-details-page.scss';
 
 export const CounterReferralDetailsPage: React.FC = () => {
@@ -32,7 +40,14 @@ export const CounterReferralDetailsPage: React.FC = () => {
   const session = useSession();
   const { uuid } = useParams<{ uuid: string }>();
   const { record, error, isLoading, mutate } = useCounterReferral(uuid);
+  const { followUps } = useCounterReferralFollowUps(100);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (record) {
+      markRecordAsSeen(session?.user?.uuid, record.uuid, record.status);
+    }
+  }, [record, session?.user?.uuid]);
 
   const handleAcknowledgeFeedback = useCallback(async () => {
     if (!record) {
@@ -44,29 +59,6 @@ export const CounterReferralDetailsPage: React.FC = () => {
       await mutate();
       showSnackbar({
         title: t('feedbackAcknowledgedSuccess', 'Feedback acknowledged successfully'),
-        kind: 'success',
-      });
-    } catch (err: any) {
-      showSnackbar({
-        title: t('counterReferralUpdateFailed', 'Unable to update counter-referral status.'),
-        subtitle: err?.responseBody?.error?.message || err?.message,
-        kind: 'error',
-      });
-    } finally {
-      setIsUpdating(false);
-    }
-  }, [record, mutate, t]);
-
-  const handleMarkReviewed = useCallback(async () => {
-    if (!record) {
-      return;
-    }
-    setIsUpdating(true);
-    try {
-      await updateCounterReferral(record.uuid, { status: 'REVIEWED', acknowledged: false });
-      await mutate();
-      showSnackbar({
-        title: t('counterReferralMarkedReviewed', 'Counter-referral marked as reviewed'),
         kind: 'success',
       });
     } catch (err: any) {
@@ -153,6 +145,8 @@ export const CounterReferralDetailsPage: React.FC = () => {
     record.receivingProvider?.display || record.referralOrderSummary?.ordererName || '—';
   const feedbackProvidedBy = getSendingClinicianName(record);
   const reviewedByDisplay = getAcknowledgedByName(record, session?.user?.person?.display || session?.user?.display);
+  const followUpNeeded = isCounterReferralFollowUpNeeded(record);
+  const linkedFollowUps = followUps.filter((item) => item.counterReferral?.uuid === record.uuid);
   const suggestedReview =
     [record.recommendedFollowUpPeriod, record.suggestedFollowUpService].filter(Boolean).join(' • ') ||
     t('asRecommended', 'As recommended');
@@ -326,37 +320,25 @@ export const CounterReferralDetailsPage: React.FC = () => {
       <div className={styles.twoColGrid}>
         <section className={styles.sectionCard}>
           <div className={styles.cardHeader}>
-            <h2 className={styles.cardTitle}>{t('followUpPlanTitle', 'Follow-up Plan')}</h2>
+            <h2 className={styles.cardTitle}>{t('followUpStatusTitle', 'Follow-up Status')}</h2>
             <p className={styles.cardSubtitle}>
-              {t('followUpPlanSubtitle', 'Actions for the referring clinician.')}
+              {t('followUpStatusSubtitle', 'Follow-up requirement recorded when this counter-referral was created.')}
             </p>
           </div>
           <div className={styles.followUpRow}>
-            {record.status !== 'REVIEWED' ? (
-              isReceivedView ? (
-                <button
-                  type="button"
-                  className={styles.reviewPillButton}
-                  disabled={isUpdating}
-                  onClick={() => void handleAcknowledgeFeedback()}
-                >
-                  {isUpdating ? t('updating', 'Updating...') : t('acknowledgeFeedback', 'Acknowledge feedback')}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={styles.reviewPillButton}
-                  disabled={isUpdating}
-                  onClick={() => void handleMarkReviewed()}
-                >
-                  {isUpdating ? t('updating', 'Updating...') : t('reviewFollowUp', 'Review follow-up')}
-                </button>
-              )
-            ) : (
-              <span className={classNames(styles.statusPill, styles.statusReviewed)}>
-                {isAcknowledged ? t('statusAcknowledged', 'Acknowledged') : t('statusReviewed', 'Reviewed')}
+            <div className={styles.metaItem}>
+              <span className={styles.metaLabel}>{t('followUpRequiredUpper', 'FOLLOW-UP REQUIRED')}</span>
+              <span
+                className={classNames(
+                  styles.statusPill,
+                  followUpNeeded ? styles.statusReviewed : styles.statusFollowUpNo,
+                )}
+              >
+                {followUpNeeded
+                  ? t('followUpStatusYesBadge', 'Yes — Follow-up requested')
+                  : t('followUpStatusNoBadge', 'No — No follow-up needed')}
               </span>
-            )}
+            </div>
 
             <div className={styles.metaItem}>
               <span className={styles.metaLabel}>{t('suggestedReviewUpper', 'SUGGESTED REVIEW')}</span>
@@ -368,6 +350,36 @@ export const CounterReferralDetailsPage: React.FC = () => {
               <span className={styles.metaValue}>{feedbackProvidedBy}</span>
             </div>
           </div>
+
+          {linkedFollowUps.length > 0 && (
+            <div className={classNames(styles.findingBlock, styles.findingBlockWithDivider)}>
+              <span className={styles.metaLabel}>{t('linkedFollowUpRequestsUpper', 'FOLLOW-UP REQUESTS')}</span>
+              <div className={styles.linkedFollowUpList}>
+                {linkedFollowUps.map((fu) => {
+                  const followUpIsReceivedView = !isReceivedView;
+                  const fuStatus = getFollowUpStatusDisplay(fu.status, followUpIsReceivedView, t);
+                  const fuPriority = getFollowUpPriorityLabel(fu.priority, t);
+                  return (
+                    <button
+                      key={fu.uuid}
+                      type="button"
+                      className={styles.linkedFollowUpChip}
+                      onClick={() =>
+                        navigate(
+                          `/counter-referrals/follow-ups/${encodeURIComponent(fu.uuid)}${
+                            followUpIsReceivedView ? '?tab=received' : '?tab=sent'
+                          }`,
+                        )
+                      }
+                    >
+                      <span>{getFollowUpCode(fu)}</span>
+                      <span>{`• ${fuPriority} • ${fuStatus.label}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         <section className={styles.sectionCard}>
@@ -514,7 +526,7 @@ export const CounterReferralDetailsPage: React.FC = () => {
                     : t('acknowledgeFeedback', 'Acknowledge feedback')}
               </Button>
               <Button
-                kind="primary"
+                kind={followUpNeeded ? 'primary' : 'tertiary'}
                 size="md"
                 onClick={() => navigate(`/counter-referrals/${encodeURIComponent(record.uuid)}/follow-up`)}
               >

@@ -21,6 +21,8 @@ import {
   getReferralOutcomeLabel,
   getSendingClinicianName,
   hasAcknowledgementData,
+  indexCounterReferralsByOrderUuid,
+  isCounterReferralFollowUpNeeded,
   partitionCounterReferrals,
 } from './counter-referrals.resource';
 
@@ -113,7 +115,9 @@ describe('counter-referrals.resource', () => {
   it('extracts patient name, identifier, and referral outcome labels', () => {
     expect(extractPatientIdentifier('PT-10245 - Nimal Perera')).toBe('PT-10245');
     expect(extractPatientDisplayName('PT-10245 - Nimal Perera')).toBe('Nimal Perera');
-    expect(getReferralOutcomeLabel('TREATMENT_COMPLETED')).toBe('Treatment completed');
+    expect(getReferralOutcomeLabel('TREATMENT_COMPLETED')).toBe('Treatment completed, discharged');
+    expect(getReferralOutcomeLabel('FOLLOW_UP_REQUIRED')).toBe('Treatment completed, review needed');
+    expect(getReferralOutcomeLabel('ONGOING_CARE_REQUIRED')).toBe('Ongoing treatment at receiving service');
     expect(getReferralOutcomeLabel('REFERRED_TO_ANOTHER_SERVICE')).toBe('Referred to another service');
   });
 
@@ -147,9 +151,17 @@ describe('counter-referrals.resource', () => {
     expect(getCounterReferralStatusDisplay(sampleSent, false, noopT).label).toBe('Pending Acknowledgement');
     expect(getCounterReferralStatusDisplay(sampleSent, true, noopT).label).toBe('Awaiting acknowledgement');
 
-    const reviewedWithoutAck: CounterReferralRecord = { ...sampleSent, status: 'REVIEWED' };
+    const reviewedWithoutAck: CounterReferralRecord = { ...sampleSent, status: 'REVIEWED', followUpRequired: true };
     expect(hasAcknowledgementData(reviewedWithoutAck)).toBe(false);
     expect(getCounterReferralStatusDisplay(reviewedWithoutAck, false, noopT).label).toBe('Reviewed');
+
+    const acknowledgedViaFlag: CounterReferralRecord = {
+      ...sampleSent,
+      status: 'REVIEWED',
+      acknowledged: true,
+    };
+    expect(hasAcknowledgementData(acknowledgedViaFlag)).toBe(true);
+    expect(getCounterReferralStatusDisplay(acknowledgedViaFlag, false, noopT).label).toBe('Acknowledged');
 
     const acknowledgedRecord: CounterReferralRecord = {
       ...sampleSent,
@@ -159,5 +171,22 @@ describe('counter-referrals.resource', () => {
     };
     expect(hasAcknowledgementData(acknowledgedRecord)).toBe(true);
     expect(getCounterReferralStatusDisplay(acknowledgedRecord, false, noopT).label).toBe('Acknowledged');
+
+    expect(isCounterReferralFollowUpNeeded({ ...sampleSent, followUpRequired: true })).toBe(true);
+    expect(isCounterReferralFollowUpNeeded({ ...sampleSent, followUpRequired: false })).toBe(false);
+    expect(
+      isCounterReferralFollowUpNeeded({ ...sampleSent, followUpRequired: null, referralOutcome: 'FOLLOW_UP_REQUIRED' }),
+    ).toBe(true);
+    expect(
+      isCounterReferralFollowUpNeeded({ ...sampleSent, followUpRequired: null, referralOutcome: 'TREATMENT_COMPLETED' }),
+    ).toBe(false);
+
+    const indexed = indexCounterReferralsByOrderUuid([
+      sampleSent,
+      { ...sampleReceived, voided: true },
+      { ...sampleSent, uuid: 'cr-dup', referralOrder: { uuid: 'ord-1' } },
+    ]);
+    expect(indexed.size).toBe(1);
+    expect(indexed.get('ord-1')?.uuid).toBe(sampleSent.uuid);
   });
 });

@@ -56,29 +56,42 @@ export const ACKNOWLEDGEMENT_NEXT_STEPS = [
   },
 ] as const;
 
-export const REFERRAL_OUTCOME_OPTIONS: Array<{ value: ReferralOutcomeOption; labelKey: string; defaultLabel: string }> =
-  [
-    {
-      value: 'TREATMENT_COMPLETED',
-      labelKey: 'outcomeTreatmentCompleted',
-      defaultLabel: 'Treatment completed',
-    },
-    {
-      value: 'ONGOING_CARE_REQUIRED',
-      labelKey: 'outcomeOngoingCareRequired',
-      defaultLabel: 'Ongoing care required',
-    },
-    {
-      value: 'FOLLOW_UP_REQUIRED',
-      labelKey: 'outcomeFollowUpRequired',
-      defaultLabel: 'Follow-up required',
-    },
-    {
-      value: 'REFERRED_TO_ANOTHER_SERVICE',
-      labelKey: 'outcomeReferredToAnotherService',
-      defaultLabel: 'Referred to another service',
-    },
-  ];
+export const REFERRAL_OUTCOME_OPTIONS: Array<{
+  value: ReferralOutcomeOption;
+  labelKey: string;
+  defaultLabel: string;
+  descriptionKey: string;
+  defaultDescription: string;
+}> = [
+  {
+    value: 'TREATMENT_COMPLETED',
+    labelKey: 'outcomeTreatmentCompleted',
+    defaultLabel: 'Treatment completed, discharged',
+    descriptionKey: 'outcomeTreatmentCompletedDesc',
+    defaultDescription: 'Specialist treatment finished; patient discharged with no further visits needed.',
+  },
+  {
+    value: 'FOLLOW_UP_REQUIRED',
+    labelKey: 'outcomeFollowUpRequired',
+    defaultLabel: 'Treatment completed, review needed',
+    descriptionKey: 'outcomeFollowUpRequiredDesc',
+    defaultDescription: 'Treatment finished, but a review is needed — enter Recommended Follow-up.',
+  },
+  {
+    value: 'ONGOING_CARE_REQUIRED',
+    labelKey: 'outcomeOngoingCareRequired',
+    defaultLabel: 'Ongoing treatment at receiving service',
+    descriptionKey: 'outcomeOngoingCareRequiredDesc',
+    defaultDescription: 'Patient will continue receiving treatment at our specialist service.',
+  },
+  {
+    value: 'REFERRED_TO_ANOTHER_SERVICE',
+    labelKey: 'outcomeReferredToAnotherService',
+    defaultLabel: 'Referred to another service',
+    descriptionKey: 'outcomeReferredToAnotherServiceDesc',
+    defaultDescription: 'Patient referred onward to another service — select Suggested Follow-up Service.',
+  },
+];
 
 export interface CounterReferralOrderSummary {
   uuid: string;
@@ -155,6 +168,7 @@ export interface CreateCounterReferralPayload {
   suggestedFollowUpService?: string;
   recommendedFollowUpPeriod?: string;
   referralOutcome?: ReferralOutcomeOption;
+  followUpRequired?: boolean;
   status: CounterReferralStatus;
 }
 
@@ -378,13 +392,19 @@ export function getCounterReferralDisplayId(record: CounterReferralRecord): stri
   );
 }
 
+export function isCounterReferralFollowUpNeeded(record: CounterReferralRecord): boolean {
+  if (record.followUpRequired !== null && record.followUpRequired !== undefined) {
+    return Boolean(record.followUpRequired);
+  }
+  return record.referralOutcome === 'FOLLOW_UP_REQUIRED';
+}
+
 export function hasAcknowledgementData(record: CounterReferralRecord): boolean {
   return Boolean(
     record.acknowledged ||
       record.reviewedChecklist?.trim() ||
       record.reviewNotes?.trim() ||
-      record.acknowledgementNextStep?.trim() ||
-      (record.followUpRequired !== null && record.followUpRequired !== undefined),
+      record.acknowledgementNextStep?.trim(),
   );
 }
 
@@ -595,6 +615,22 @@ export function getReferralOutcomeLabel(
 
 export function getCounterReferralCode(record: CounterReferralRecord): string {
   return record.counterReferralNumber || `CR-${record.uuid.slice(0, 8).toUpperCase()}`;
+}
+
+export function indexCounterReferralsByOrderUuid(
+  records: Array<CounterReferralRecord>,
+): Map<string, CounterReferralRecord> {
+  const map = new Map<string, CounterReferralRecord>();
+  for (const record of records) {
+    if (record.voided) {
+      continue;
+    }
+    const orderUuid = record.referralOrder?.uuid || record.referralOrderSummary?.uuid;
+    if (orderUuid && !map.has(orderUuid)) {
+      map.set(orderUuid, record);
+    }
+  }
+  return map;
 }
 
 export function formatPatientGender(

@@ -60,23 +60,10 @@
   gap: 0.75rem;
 }
 
-.mainColumns {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-}
-
-.leftColumn {
+.verticalFlow {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-}
-
-.rightColumn {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
 }
 
 .twoColRow {
@@ -85,17 +72,84 @@
   gap: 1rem;
 }
 
+.formFooterBar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.25rem;
+}
+
 .submitButton {
-  width: 100%;
-  max-width: none;
+  min-width: 14rem;
   justify-content: center;
-  min-height: 3rem;
+  min-height: 2.75rem;
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
 .cancelButton {
   align-self: center;
+}
+
+.outcomeRadioGroup :global(.cds--radio-button-wrapper) {
+  margin-bottom: 0.375rem;
+}
+
+.followUpNeededBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+}
+
+.followUpNeededHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.followUpNeededLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--cds-text-primary, #161616);
+}
+
+.followUpNeededHint {
+  font-size: 0.75rem;
+  color: var(--cds-text-secondary, #525252);
+}
+
+.toggleButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toggleOption {
+  border: 1px solid var(--cds-border-subtle-01, #e0e0e0);
+  background-color: var(--cds-layer-01, #ffffff);
+  color: var(--cds-text-secondary, #525252);
+  border-radius: 9999px;
+  padding: 0.375rem 1.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toggleOptionActive {
+  background-color: #d9f2ee;
+  border-color: var(--brand-color-1, #005d5d);
+  color: var(--brand-color-1, #005d5d);
+}
+
+.toggleOptionDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Match light gray field styling from the OpenMRS counter-referral design */
@@ -109,10 +163,6 @@
 @media (max-width: 1056px) {
   .originalDetailsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .mainColumns {
-    grid-template-columns: 1fr;
   }
 }
 

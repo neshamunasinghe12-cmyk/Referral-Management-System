@@ -11,6 +11,8 @@ import {
   getFollowUpCode,
   getFollowUpCounterReferralCode,
   getFollowUpDepartment,
+  getFollowUpPriorityLabel,
+  getFollowUpPriorityTagProps,
   getFollowUpStatusDisplay,
   partitionFollowUps,
 } from './counter-referral-followups.resource';
@@ -87,5 +89,13 @@ describe('counter-referral-followups.resource', () => {
     expect(filterFollowUps([sampleSentFollowUp, sampleReceivedFollowUp], { searchQuery: 'FU-2026-0001' }, false)).toHaveLength(1);
     expect(filterFollowUps([sampleSentFollowUp, sampleReceivedFollowUp], { status: 'COMPLETED' }, true)).toHaveLength(1);
     expect(filterFollowUps([sampleSentFollowUp], { department: 'Cardiology' }, false)).toHaveLength(1);
+    expect(filterFollowUps([sampleSentFollowUp, { ...sampleReceivedFollowUp, priority: 'STAT' }], { priority: 'STAT' }, true)).toHaveLength(1);
+    expect(filterFollowUps([sampleSentFollowUp, { ...sampleReceivedFollowUp, priority: 'URGENT' }], { priority: 'ROUTINE' }, false)).toHaveLength(1);
+
+    expect(getFollowUpPriorityLabel('ROUTINE', noopT)).toBe('Routine');
+    expect(getFollowUpPriorityLabel('URGENT', noopT)).toBe('Urgent');
+    expect(getFollowUpPriorityLabel('STAT', noopT)).toBe('Urgent (STAT)');
+    expect(getFollowUpPriorityTagProps('STAT', noopT).type).toBe('red');
+    expect(getFollowUpPriorityTagProps('URGENT', noopT).type).toBe('magenta');
   });
 });
