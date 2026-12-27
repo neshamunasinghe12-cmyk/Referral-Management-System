@@ -35,6 +35,7 @@ public class ReferralConversationService {
 
 	public static class Summary {
 		public final Participants participants;
+		public String preview;
 		public Date lastSent;
 		public String lastReceivedUuid;
 		public Date lastReceived;
@@ -111,11 +112,12 @@ public class ReferralConversationService {
 			return List.of();
 		}
 
-		// Only metadata goes to the inbox. A reassigned provider must not see the previous pair's history.
+		// Use only the last message in each direction for the current pair, including after reassignment.
 		List<Object[]> activity = session.createQuery(
-		        "select m.referralOrder.id, m.sender.id, m.recipient.id, m.uuid, m.dateCreated "
+		        "select m.referralOrder.id, m.sender.id, m.recipient.id, m.uuid, m.dateCreated, substring(m.body, 1, 80) "
 		        + "from ReferralMessage m where m.id in (select max(latest.id) from ReferralMessage latest "
-		        + "where latest.referralOrder.id in (:ids) group by latest.referralOrder.id, latest.sender.id, latest.recipient.id)", Object[].class)
+		        + "where latest.referralOrder.id in (:ids) group by latest.referralOrder.id, latest.sender.id, latest.recipient.id) "
+		        + "order by m.id", Object[].class)
 		        .setParameterList("ids", summaries.keySet()).list();
 		for (Object[] row : activity) {
 			Summary summary = summaries.get(row[0]);
@@ -125,7 +127,10 @@ public class ReferralConversationService {
 			} else if (pair.other().getId().equals(row[1]) && pair.me().getId().equals(row[2])) {
 				summary.lastReceivedUuid = (String) row[3];
 				summary.lastReceived = (Date) row[4];
+			} else {
+				continue;
 			}
+			summary.preview = (String) row[5];
 		}
 		List<CounterReferral> counters = session.createQuery(
 		        "from CounterReferral c where c.voided = false and c.referralOrder.id in (:ids)", CounterReferral.class)
@@ -136,25 +141,43 @@ public class ReferralConversationService {
 		return List.copyOf(summaries.values());
 	}
 
-	public List<ReferralMessage> history(String orderUuid) {
+	private static final String THREAD = " from ReferralMessage m where m.referralOrder = :order and "
+	        + "((m.sender = :me and m.recipient = :other) or (m.sender = :other and m.recipient = :me)) ";
+
+	public record MessageView(String uuid, boolean mine, Date sentAt, String body, String fileName) {}
+
+	public List<MessageView> history(String orderUuid) {
 		Participants pair = requireParticipants(orderUuid, currentUser());
+		// Poll only text and filenames. Load bytes on an explicit, separately authorized download.
 		return sessions.getCurrentSession().createQuery(
-		        "from ReferralMessage m where m.referralOrder = :order and "
-		        + "((m.sender = :me and m.recipient = :other) or (m.sender = :other and m.recipient = :me)) "
-		        + "order by m.id", ReferralMessage.class)
-		        .setParameter("order", pair.order()).setParameter("me", pair.me()).setParameter("other", pair.other()).list();
+		        "select m.uuid, m.sender.id, m.dateCreated, m.body, m.fileName" + THREAD + "order by m.id", Object[].class)
+		        .setParameter("order", pair.order()).setParameter("me", pair.me()).setParameter("other", pair.other())
+		        .list().stream().map(row -> new MessageView((String) row[0], pair.me().getId().equals(row[1]),
+		                (Date) row[2], (String) row[3], (String) row[4])).toList();
+	}
+
+	public byte[] attachment(String orderUuid, String messageUuid) {
+		Participants pair = requireParticipants(orderUuid, currentUser());
+		byte[] bytes = sessions.getCurrentSession().createQuery(
+		        "select m.fileContent" + THREAD + "and m.uuid = :uuid", byte[].class)
+		        .setParameter("order", pair.order()).setParameter("me", pair.me()).setParameter("other", pair.other())
+		        .setParameter("uuid", messageUuid).uniqueResult();
+		if (bytes == null) {
+			throw new ObjectNotFoundException();
+		}
+		return bytes;
 	}
 
 	@Transactional
-	public ReferralMessage send(String orderUuid, String expectedProvider, String body) {
+	public MessageView send(String orderUuid, String expectedProvider, String body, MessageAttachment file) {
 		User user = currentUser();
 		Participants pair = requireParticipants(orderUuid, user);
 		if (!pair.other().getUuid().equals(expectedProvider)) {
 			throw new IllegalPropertyException("Referral assignment changed. Refresh the inbox.");
 		}
-		ReferralMessage message = new ReferralMessage(pair.order(), pair.me(), pair.other(), user, validateBody(body));
+		ReferralMessage message = new ReferralMessage(pair.order(), pair.me(), pair.other(), user, validateBody(body), file);
 		sessions.getCurrentSession().persist(message);
-		return message;
+		return new MessageView(message.getUuid(), true, message.getDateCreated(), message.getBody(), message.getFileName());
 	}
 
 	static String validateBody(String body) {

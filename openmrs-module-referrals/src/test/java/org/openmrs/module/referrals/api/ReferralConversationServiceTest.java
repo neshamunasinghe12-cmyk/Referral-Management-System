@@ -71,11 +71,21 @@ public class ReferralConversationServiceTest {
 	@Test
 	public void rejectsForgedSenderAndInvalidText() {
 		SimpleObject post = new SimpleObject().add("referralOrder", "order").add("body", "Hello").add("expectedProvider", "expected")
-                .add("sender", "other");
+		        .add("sender", "other");
 		assertThrows(IllegalPropertyException.class, () -> new ReferralConversationResource().create(post, null));
 		assertThrows(IllegalPropertyException.class, () -> ReferralConversationService.validateBody("  \n "));
 		assertThrows(IllegalPropertyException.class, () -> ReferralConversationService.validateBody("x".repeat(2001)));
 		assertEquals("Hello", ReferralConversationService.validateBody(" Hello "));
 		assertEquals(2000, ReferralConversationService.validateBody("x".repeat(2000)).length());
+	}
+
+	@Test
+	public void validatesAttachmentNameSizeAndSignature() {
+		String encoded = "JVBERi0xLjQ=";
+		assertEquals("scan.pdf", MessageAttachment.parse("scan.pdf", encoded).name());
+		assertThrows(IllegalPropertyException.class, () -> MessageAttachment.parse("../scan.pdf", encoded));
+		assertThrows(IllegalPropertyException.class, () -> MessageAttachment.parse("scan.png", encoded));
+		assertThrows(IllegalPropertyException.class, () -> MessageAttachment.parse("scan.pdf", "invalid!"));
+		assertThrows(IllegalPropertyException.class, () -> MessageAttachment.parse("scan.pdf", "A".repeat(1400000)));
 	}
 }

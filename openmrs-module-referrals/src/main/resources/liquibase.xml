@@ -353,4 +353,10 @@
       <column name="message_id" />
     </createIndex>
   </changeSet>
+  <changeSet id="referrals-message-attachment" author="referrals-module">
+    <addColumn tableName="referral_message">
+      <column name="file_name" type="VARCHAR(120)" />
+      <column name="file_content" type="MEDIUMBLOB" />
+    </addColumn>
+  </changeSet>
 </databaseChangeLog>
