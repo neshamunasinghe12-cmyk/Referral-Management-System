@@ -19,6 +19,7 @@ import { showSnackbar, useSession } from '@openmrs/esm-framework';
 import {
   getReferralProviderName,
   type ReferralOrderSummary,
+  useReferralOrder,
   useReferralOrders,
 } from '../../resources/referral-orders.resource';
 import { getLocationLabel, useReferralLocations } from '../../resources/referral-providers.resource';
@@ -76,7 +77,14 @@ export const CreateCounterReferralPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const initialReferralUuid = searchParams.get('referralId') || '';
 
-  const { referrals, isLoading: isLoadingReferrals } = useReferralOrders(100);
+  const { referrals: fetchedReferrals, isLoading: isLoadingReferrals } = useReferralOrders(100);
+  const { order: initialReferralOrder } = useReferralOrder(initialReferralUuid || undefined);
+  const referrals = useMemo(() => {
+    if (!initialReferralOrder || fetchedReferrals.some((item) => item.uuid === initialReferralOrder.uuid)) {
+      return fetchedReferrals;
+    }
+    return [initialReferralOrder, ...fetchedReferrals];
+  }, [fetchedReferrals, initialReferralOrder]);
   const { counterReferrals, mutate: mutateCounterReferrals } = useCounterReferrals(100);
   const { locations } = useReferralLocations();
 
