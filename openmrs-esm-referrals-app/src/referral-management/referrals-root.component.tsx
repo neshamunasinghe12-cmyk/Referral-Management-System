@@ -3,6 +3,8 @@ import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { isDesktop, useLayoutType, useLeftNav } from '@openmrs/esm-framework';
+import IncomingReferralsPage from './incoming-referrals/incoming-referrals-page.component';
+import ReviewIncomingReferralPage from './incoming-referrals/review-incoming-referral-page.component';
 import CounterReferralsPage from './counter-referrals/counter-referrals-page.component';
 import CreateCounterReferralPage from './counter-referrals/create-counter-referral-page.component';
 import CounterReferralSubmittedPage from './counter-referrals/counter-referral-submitted-page.component';
@@ -57,15 +59,8 @@ export const ReferralsRoot: React.FC = () => {
                 />
               }
             />
-            <Route
-              path="/incoming-referrals"
-              element={
-                <SectionPlaceholder
-                  title={t('incomingReferralsNav', 'Incoming Referrals')}
-                  description={t('sectionReadyHint', 'This referral section will be implemented next.')}
-                />
-              }
-            />
+            <Route path="/incoming-referrals" element={<IncomingReferralsPage />} />
+            <Route path="/incoming-referrals/:uuid" element={<ReviewIncomingReferralPage />} />
             <Route path="/counter-referrals" element={<CounterReferralsPage />} />
             <Route path="/counter-referrals/create" element={<CreateCounterReferralPage />} />
             <Route path="/counter-referrals/submitted" element={<CounterReferralSubmittedPage />} />
