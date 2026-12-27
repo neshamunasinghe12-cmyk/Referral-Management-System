@@ -321,4 +321,36 @@
     </addColumn>
   </changeSet>
 
+  <changeSet id="referrals-create-message" author="referrals-module">
+    <createTable tableName="referral_message">
+      <column name="message_id" type="INT" autoIncrement="true">
+        <constraints primaryKey="true" nullable="false" />
+      </column>
+      <column name="uuid" type="CHAR(38)">
+        <constraints nullable="false" unique="true" />
+      </column>
+      <column name="referral_order_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_message_order" references="orders(order_id)" />
+      </column>
+      <column name="sender_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_message_sender" references="provider(provider_id)" />
+      </column>
+      <column name="recipient_id" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_message_recipient" references="provider(provider_id)" />
+      </column>
+      <column name="creator" type="INT">
+        <constraints nullable="false" foreignKeyName="fk_message_creator" references="users(user_id)" />
+      </column>
+      <column name="date_created" type="DATETIME">
+        <constraints nullable="false" />
+      </column>
+      <column name="body" type="TEXT">
+        <constraints nullable="false" />
+      </column>
+    </createTable>
+    <createIndex indexName="idx_message_thread" tableName="referral_message">
+      <column name="referral_order_id" />
+      <column name="message_id" />
+    </createIndex>
+  </changeSet>
 </databaseChangeLog>

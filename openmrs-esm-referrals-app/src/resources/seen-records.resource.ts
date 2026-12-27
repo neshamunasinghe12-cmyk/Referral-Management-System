@@ -12,7 +12,7 @@ export function buildSeenSnapshotKey(recordUuid: string, status?: string | null)
 }
 
 export function readSeenKeys(userUuid?: string | null): Set<string> {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return new Set();
   }
   try {
@@ -35,15 +35,24 @@ export function markRecordAsSeen(
   recordUuid: string,
   status?: string | null,
 ): void {
-  if (!recordUuid || typeof window === 'undefined' || !window.localStorage) {
+  if (recordUuid) {
+    markRecordsAsSeen(userUuid, [{ uuid: recordUuid, status }]);
+  }
+}
+
+export function markRecordsAsSeen(
+  userUuid: string | null | undefined,
+  records: Array<{ uuid: string; status?: string | null }>,
+): void {
+  if (typeof window === 'undefined' || !records.length) {
     return;
   }
-  const key = buildSeenSnapshotKey(recordUuid, status);
   const current = readSeenKeys(userUuid);
-  if (current.has(key)) {
+  const previousSize = current.size;
+  records.forEach(({ uuid, status }) => current.add(buildSeenSnapshotKey(uuid, status)));
+  if (current.size === previousSize) {
     return;
   }
-  current.add(key);
   try {
     window.localStorage.setItem(getStorageKey(userUuid), JSON.stringify(Array.from(current)));
     window.dispatchEvent(new CustomEvent(SEEN_UPDATED_EVENT));
