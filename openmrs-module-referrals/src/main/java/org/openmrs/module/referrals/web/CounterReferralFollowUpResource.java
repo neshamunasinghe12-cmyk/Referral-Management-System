@@ -137,6 +137,7 @@ public class CounterReferralFollowUpResource extends DataDelegatingCrudResource<
 			description.addProperty("uuid");
 			description.addProperty("display");
 			description.addProperty("followUpNumber");
+			description.addProperty("priority");
 			description.addProperty("status");
 			description.addProperty("dateSent");
 			description.addSelfLink();
@@ -163,6 +164,7 @@ public class CounterReferralFollowUpResource extends DataDelegatingCrudResource<
 			description.addProperty("nextStep");
 			description.addProperty("followUpRequired");
 			description.addProperty("recommendedPeriod");
+			description.addProperty("priority");
 			description.addProperty("status");
 			description.addProperty("responseNotes");
 			description.addProperty("respondedBy", Representation.REF);
@@ -197,6 +199,7 @@ public class CounterReferralFollowUpResource extends DataDelegatingCrudResource<
 		description.addProperty("nextStep");
 		description.addProperty("followUpRequired");
 		description.addProperty("recommendedPeriod");
+		description.addProperty("priority");
 		description.addProperty("status");
 		description.addProperty("responseNotes");
 		description.addProperty("dateSent");
@@ -211,6 +214,7 @@ public class CounterReferralFollowUpResource extends DataDelegatingCrudResource<
 		description.addProperty("nextStep");
 		description.addProperty("followUpRequired");
 		description.addProperty("recommendedPeriod");
+		description.addProperty("priority");
 		description.addProperty("status");
 		description.addProperty("responseNotes");
 		description.addProperty("receivingLocation");

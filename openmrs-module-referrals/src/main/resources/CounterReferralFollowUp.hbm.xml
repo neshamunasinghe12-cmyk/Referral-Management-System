@@ -22,6 +22,7 @@
     <property name="nextStep" type="java.lang.String" column="next_step" length="255" />
     <property name="followUpRequired" type="java.lang.Boolean" column="follow_up_required" length="1" />
     <property name="recommendedPeriod" type="java.lang.String" column="recommended_period" length="100" />
+    <property name="priority" type="java.lang.String" column="priority" length="30" />
     <property name="status" type="java.lang.String" column="status" length="30" not-null="true" />
     <property name="responseNotes" type="text" column="response_notes" />
 

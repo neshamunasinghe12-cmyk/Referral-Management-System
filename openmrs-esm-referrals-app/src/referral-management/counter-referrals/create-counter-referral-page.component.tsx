@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import classNames from 'classnames';
 import {
   Button,
   ComboBox,
@@ -25,9 +26,12 @@ import {
   createCounterReferral,
   extractPatientDisplayName,
   extractPatientIdentifier,
+  getCounterReferralCode,
+  indexCounterReferralsByOrderUuid,
   REFERRAL_OUTCOME_OPTIONS,
   type ReferralOutcomeOption,
   type SearchablePatient,
+  useCounterReferrals,
   usePatientSearch,
 } from '../../resources/counter-referrals.resource';
 import styles from './create-counter-referral-page.scss';
@@ -73,6 +77,7 @@ export const CreateCounterReferralPage: React.FC = () => {
   const initialReferralUuid = searchParams.get('referralId') || '';
 
   const { referrals, isLoading: isLoadingReferrals } = useReferralOrders(100);
+  const { counterReferrals, mutate: mutateCounterReferrals } = useCounterReferrals(100);
   const { locations } = useReferralLocations();
 
   const [selectedOrderUuid, setSelectedOrderUuid] = useState<string>(initialReferralUuid);
@@ -88,7 +93,8 @@ export const CreateCounterReferralPage: React.FC = () => {
   const [clinicalRecommendations, setClinicalRecommendations] = useState<string>('');
   const [suggestedFollowUpService, setSuggestedFollowUpService] = useState<string>('');
   const [recommendedFollowUpPeriod, setRecommendedFollowUpPeriod] = useState<string>('');
-  const [referralOutcome, setReferralOutcome] = useState<ReferralOutcomeOption>('TREATMENT_COMPLETED');
+  const [referralOutcome, setReferralOutcome] = useState<ReferralOutcomeOption | ''>('');
+  const [followUpRequired, setFollowUpRequired] = useState<boolean>(false);
 
   const [submitted, setSubmitted] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -129,6 +135,11 @@ export const CreateCounterReferralPage: React.FC = () => {
     return Array.from(byUuid.values());
   }, [selectedPatient, searchedPatients, referrals]);
 
+  const existingCounterReferralByOrderUuid = useMemo(
+    () => indexCounterReferralsByOrderUuid(counterReferrals),
+    [counterReferrals],
+  );
+
   const visibleReferrals = useMemo(() => {
     if (!selectedPatient) {
       return referrals;
@@ -136,9 +147,19 @@ export const CreateCounterReferralPage: React.FC = () => {
     return referrals.filter((order) => order.patient?.uuid === selectedPatient.uuid);
   }, [referrals, selectedPatient]);
 
+  const availableVisibleReferrals = useMemo(
+    () => visibleReferrals.filter((order) => !existingCounterReferralByOrderUuid.has(order.uuid)),
+    [visibleReferrals, existingCounterReferralByOrderUuid],
+  );
+
   const selectedOrder = useMemo(
     () => referrals.find((item) => item.uuid === selectedOrderUuid) ?? null,
     [referrals, selectedOrderUuid],
+  );
+
+  const existingCounterReferralForOrder = useMemo(
+    () => (selectedOrderUuid ? existingCounterReferralByOrderUuid.get(selectedOrderUuid) ?? null : null),
+    [existingCounterReferralByOrderUuid, selectedOrderUuid],
   );
 
   const handlePatientSelect = useCallback(
@@ -148,10 +169,12 @@ export const CreateCounterReferralPage: React.FC = () => {
         setSelectedOrderUuid('');
         return;
       }
-      const matchingOrders = referrals.filter((order) => order.patient?.uuid === patient.uuid);
-      setSelectedOrderUuid(matchingOrders[0]?.uuid || '');
+      const matchingAvailableOrders = referrals.filter(
+        (order) => order.patient?.uuid === patient.uuid && !existingCounterReferralByOrderUuid.has(order.uuid),
+      );
+      setSelectedOrderUuid(matchingAvailableOrders[0]?.uuid || '');
     },
-    [referrals],
+    [referrals, existingCounterReferralByOrderUuid],
   );
 
   const handleOrderSelect = useCallback(
@@ -205,6 +228,27 @@ export const CreateCounterReferralPage: React.FC = () => {
     ? getReferralProviderName(selectedOrder.orderer)
     : customReferringClinician;
 
+  const handleOutcomeChange = useCallback((value: ReferralOutcomeOption) => {
+    setReferralOutcome(value);
+    if (value === 'TREATMENT_COMPLETED') {
+      setFollowUpRequired(false);
+    } else if (value === 'FOLLOW_UP_REQUIRED') {
+      setFollowUpRequired(true);
+    }
+  }, []);
+
+  const isDischargedOutcome = referralOutcome === 'TREATMENT_COMPLETED';
+  const effectiveFollowUpRequired = isDischargedOutcome ? false : followUpRequired;
+  const requiresFollowUpPeriod = referralOutcome === 'FOLLOW_UP_REQUIRED' || effectiveFollowUpRequired;
+  const requiresFollowUpService = referralOutcome === 'REFERRED_TO_ANOTHER_SERVICE';
+
+  const duplicateOrderError = existingCounterReferralForOrder
+    ? t(
+        'counterReferralAlreadyExistsForOrder',
+        'A counter-referral ({{code}}) already exists for this original referral. Only one counter-referral can be created per referral order.',
+        { code: getCounterReferralCode(existingCounterReferralForOrder) },
+      )
+    : '';
   const patientRequiredError =
     submitted && !selectedOrderUuid && !selectedPatient?.uuid
       ? t('counterReferralPatientOrOrderRequired', 'Please search and select a patient or referral order.')
@@ -217,6 +261,16 @@ export const CreateCounterReferralPage: React.FC = () => {
     submitted && !clinicalRecommendations.trim()
       ? t('counterReferralFollowUpRequired', 'Please enter clinical recommendations.')
       : '';
+  const outcomeError =
+    submitted && !referralOutcome ? t('referralOutcomeRequired', 'Please select a referral outcome.') : '';
+  const followUpPeriodError =
+    submitted && requiresFollowUpPeriod && !recommendedFollowUpPeriod.trim()
+      ? t('recommendedFollowUpRequired', 'Please enter a recommended follow-up period.')
+      : '';
+  const followUpServiceError =
+    submitted && requiresFollowUpService && !suggestedFollowUpService.trim()
+      ? t('suggestedFollowUpServiceRequired', 'Please select a suggested follow-up service.')
+      : '';
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -225,7 +279,21 @@ export const CreateCounterReferralPage: React.FC = () => {
       setSubmitError('');
 
       const targetPatientUuid = selectedPatient?.uuid || selectedOrder?.patient?.uuid;
-      if ((!selectedOrderUuid && !targetPatientUuid) || !clinicalFindings.trim() || !clinicalRecommendations.trim()) {
+      const missingConditionalField =
+        (requiresFollowUpPeriod && !recommendedFollowUpPeriod.trim()) ||
+        (requiresFollowUpService && !suggestedFollowUpService.trim());
+
+      if (
+        existingCounterReferralForOrder ||
+        (!selectedOrderUuid && !targetPatientUuid) ||
+        !clinicalFindings.trim() ||
+        !clinicalRecommendations.trim() ||
+        !referralOutcome ||
+        missingConditionalField
+      ) {
+        if (existingCounterReferralForOrder) {
+          setSubmitError(duplicateOrderError);
+        }
         return;
       }
 
@@ -247,8 +315,11 @@ export const CreateCounterReferralPage: React.FC = () => {
           suggestedFollowUpService: suggestedFollowUpService.trim() || undefined,
           recommendedFollowUpPeriod: recommendedFollowUpPeriod.trim() || undefined,
           referralOutcome,
+          followUpRequired: effectiveFollowUpRequired,
           status: 'SUBMITTED',
         });
+
+        await mutateCounterReferrals();
 
         showSnackbar({
           title: t('counterReferralCreated', 'Counter-referral saved'),
@@ -284,6 +355,9 @@ export const CreateCounterReferralPage: React.FC = () => {
       }
     },
     [
+      existingCounterReferralForOrder,
+      duplicateOrderError,
+      mutateCounterReferrals,
       selectedOrderUuid,
       selectedPatient,
       selectedOrder,
@@ -298,6 +372,9 @@ export const CreateCounterReferralPage: React.FC = () => {
       suggestedFollowUpService,
       recommendedFollowUpPeriod,
       referralOutcome,
+      effectiveFollowUpRequired,
+      requiresFollowUpPeriod,
+      requiresFollowUpService,
       patientName,
       patientId,
       referringDepartment,
@@ -383,6 +460,8 @@ export const CreateCounterReferralPage: React.FC = () => {
             labelText={t('referralIdLabel', 'Referral ID')}
             value={selectedOrderUuid}
             disabled={isLoadingReferrals}
+            invalid={Boolean(duplicateOrderError)}
+            invalidText={duplicateOrderError}
             onChange={(e) => handleOrderSelect(e.target.value)}
           >
             <SelectItem
@@ -392,12 +471,18 @@ export const CreateCounterReferralPage: React.FC = () => {
                   ? t('loadingReferrals', 'Loading referrals...')
                   : visibleReferrals.length === 0
                     ? t('directNoReferralOrderOption', 'Direct (No linked referral order)')
-                    : t('selectReferralOrderOptional', 'Select referral order (optional)...')
+                    : availableVisibleReferrals.length === 0
+                      ? t('allOrdersHaveCounterReferralsOption', 'All referral orders answered (Direct optional)')
+                      : t('selectReferralOrderOptional', 'Select referral order (optional)...')
               }
             />
-            {visibleReferrals.map((order) => (
-              <SelectItem key={order.uuid} value={order.uuid} text={getOrderDropdownLabel(order)} />
-            ))}
+            {visibleReferrals.map((order) => {
+              const alreadyCreated = existingCounterReferralByOrderUuid.has(order.uuid);
+              const label = alreadyCreated
+                ? `${getOrderDropdownLabel(order)} (${t('counterReferralAlreadyCreatedLabel', 'Counter-referral created')})`
+                : getOrderDropdownLabel(order);
+              return <SelectItem key={order.uuid} value={order.uuid} text={label} disabled={alreadyCreated} />;
+            })}
           </Select>
 
           {selectedOrder ? (
@@ -438,13 +523,31 @@ export const CreateCounterReferralPage: React.FC = () => {
             />
           )}
         </div>
+
+        {existingCounterReferralForOrder && (
+          <div>
+            <InlineNotification
+              kind="warning"
+              lowContrast
+              hideCloseButton
+              title={t('duplicateCounterReferralTitle', 'Counter-referral already exists')}
+              subtitle={duplicateOrderError}
+            />
+            <Button
+              kind="tertiary"
+              size="sm"
+              onClick={() => navigate(`/counter-referrals/${encodeURIComponent(existingCounterReferralForOrder.uuid)}`)}
+            >
+              {t('viewExistingCounterReferral', 'View existing counter-referral')}
+            </Button>
+          </div>
+        )}
       </section>
 
-      <div className={styles.mainColumns}>
-        <div className={styles.leftColumn}>
-          <section className={styles.sectionCard}>
-            <div className={styles.cardHeader}>
-              <h2 className={styles.cardTitle}>{t('clinicalFindingsSectionTitle', '1. Clinical Findings')}</h2>
+      <div className={styles.verticalFlow}>
+        <section className={styles.sectionCard}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>{t('clinicalFindingsSectionTitle', '1. Clinical Findings')}</h2>
               <p className={styles.cardSubtitle}>
                 {t(
                   'clinicalFindingsSectionSubtitle',
@@ -559,8 +662,12 @@ export const CreateCounterReferralPage: React.FC = () => {
               <div className={styles.twoColRow}>
                 <Select
                   id="suggested-follow-up-service"
-                  labelText={t('suggestedFollowUpServiceLabel', 'Suggested Follow-up Service')}
+                  labelText={`${t('suggestedFollowUpServiceLabel', 'Suggested Follow-up Service')}${
+                    requiresFollowUpService ? ' *' : ''
+                  }`}
                   value={suggestedFollowUpService}
+                  invalid={Boolean(followUpServiceError)}
+                  invalidText={followUpServiceError}
                   onChange={(e) => setSuggestedFollowUpService(e.target.value)}
                 >
                   <SelectItem value="" text={t('selectDepartmentOrService', 'Select department or service...')} />
@@ -572,59 +679,102 @@ export const CreateCounterReferralPage: React.FC = () => {
 
                 <TextInput
                   id="recommended-follow-up"
-                  labelText={t('recommendedFollowUpLabel', 'Recommended Follow-up')}
+                  labelText={`${t('recommendedFollowUpLabel', 'Recommended Follow-up')}${
+                    requiresFollowUpPeriod ? ' *' : ''
+                  }`}
                   placeholder={t('recommendedFollowUpPlaceholder', 'e.g. 2 weeks')}
                   value={recommendedFollowUpPeriod}
+                  invalid={Boolean(followUpPeriodError)}
+                  invalidText={followUpPeriodError}
                   onChange={(e) => setRecommendedFollowUpPeriod(e.target.value)}
                 />
               </div>
             </Stack>
           </section>
-        </div>
 
-        <div className={styles.rightColumn}>
-          <section className={styles.sectionCard}>
-            <div className={styles.cardHeader}>
-              <h2 className={styles.cardTitle}>{t('referralOutcomeSectionTitle', '4. Referral Outcome')}</h2>
-              <p className={styles.cardSubtitle}>
-                {t('referralOutcomeSectionSubtitle', 'Choose the most appropriate outcome')}
-              </p>
-            </div>
+        <section className={styles.sectionCard}>
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardTitle}>{t('referralOutcomeSectionTitle', '4. Referral Outcome *')}</h2>
+            <p className={styles.cardSubtitle}>
+              {t('referralOutcomeSectionSubtitle', 'Choose the most appropriate outcome')}
+            </p>
+          </div>
 
-            <RadioButtonGroup
-              name="referral-outcome-group"
-              orientation="vertical"
-              valueSelected={referralOutcome}
-              onChange={(value) => setReferralOutcome(value as ReferralOutcomeOption)}
-            >
-              {REFERRAL_OUTCOME_OPTIONS.map((option) => (
-                <RadioButton
-                  key={option.value}
-                  id={`outcome-${option.value}`}
-                  labelText={t(option.labelKey, option.defaultLabel)}
-                  value={option.value}
-                />
-              ))}
-            </RadioButtonGroup>
-          </section>
-
-          <Button
-            kind="primary"
-            size="lg"
-            type="submit"
-            disabled={isSubmitting}
-            className={styles.submitButton}
+          <RadioButtonGroup
+            name="referral-outcome-group"
+            orientation="vertical"
+            className={styles.outcomeRadioGroup}
+            valueSelected={referralOutcome || undefined}
+            invalid={Boolean(outcomeError)}
+            invalidText={outcomeError}
+            onChange={(value) => handleOutcomeChange(value as ReferralOutcomeOption)}
           >
-            {isSubmitting ? t('submittingFeedback', 'Submitting...') : t('submitFeedback', 'Submit Feedback')}
-          </Button>
+            {REFERRAL_OUTCOME_OPTIONS.map((option) => (
+              <RadioButton
+                key={option.value}
+                id={`outcome-${option.value}`}
+                labelText={t(option.labelKey, option.defaultLabel)}
+                value={option.value}
+              />
+            ))}
+          </RadioButtonGroup>
 
+          <div className={styles.followUpNeededBlock}>
+            <div className={styles.followUpNeededHeader}>
+              <span className={styles.followUpNeededLabel}>
+                {t('followUpRequiredLabel', 'Follow-up required?')}
+              </span>
+              <span className={styles.followUpNeededHint}>
+                {isDischargedOutcome
+                  ? t('followUpNotNeededDischargedHint', 'Patient discharged — no follow-up needed.')
+                  : t('followUpOptionalSelectionHint', 'Select whether follow-up care is required.')}
+              </span>
+            </div>
+            <div className={styles.toggleButtons}>
+              <button
+                type="button"
+                disabled={isDischargedOutcome}
+                className={classNames(
+                  styles.toggleOption,
+                  effectiveFollowUpRequired && styles.toggleOptionActive,
+                  isDischargedOutcome && styles.toggleOptionDisabled,
+                )}
+                onClick={() => setFollowUpRequired(true)}
+              >
+                {t('yes', 'Yes')}
+              </button>
+              <button
+                type="button"
+                disabled={isDischargedOutcome}
+                className={classNames(
+                  styles.toggleOption,
+                  !effectiveFollowUpRequired && styles.toggleOptionActive,
+                )}
+                onClick={() => setFollowUpRequired(false)}
+              >
+                {t('no', 'No')}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.formFooterBar}>
           <Button
-            kind="ghost"
-            size="sm"
+            kind="tertiary"
+            size="md"
             className={styles.cancelButton}
             onClick={() => navigate('/counter-referrals')}
           >
             {t('backToCounterReferrals', 'Back to Counter-Referrals')}
+          </Button>
+          <Button
+            kind="primary"
+            size="lg"
+            type="submit"
+            disabled={isSubmitting || Boolean(existingCounterReferralForOrder)}
+            className={styles.submitButton}
+          >
+            {isSubmitting ? t('submittingFeedback', 'Submitting...') : t('submitFeedback', 'Submit Feedback')}
           </Button>
         </div>
       </div>

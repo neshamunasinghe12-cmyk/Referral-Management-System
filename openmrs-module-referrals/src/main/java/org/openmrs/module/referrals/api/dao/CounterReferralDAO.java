@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.openmrs.Order;
 import org.openmrs.module.referrals.api.model.CounterReferral;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
@@ -31,6 +32,17 @@ public class CounterReferralDAO {
 	public CounterReferral getByUuid(String uuid) {
 		return getSession().createQuery("FROM CounterReferral c WHERE c.uuid = :uuid", CounterReferral.class)
 		        .setParameter("uuid", uuid).uniqueResult();
+	}
+
+	public CounterReferral getActiveByReferralOrder(Order referralOrder) {
+		if (referralOrder == null) {
+			return null;
+		}
+		List<CounterReferral> matches = getSession()
+		        .createQuery("FROM CounterReferral c WHERE c.referralOrder = :referralOrder AND c.voided = false",
+		            CounterReferral.class)
+		        .setParameter("referralOrder", referralOrder).setMaxResults(1).getResultList();
+		return matches.isEmpty() ? null : matches.get(0);
 	}
 
 	public CounterReferral save(CounterReferral counterReferral) {

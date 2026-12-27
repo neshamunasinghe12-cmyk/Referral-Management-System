@@ -24,15 +24,19 @@ import { getLocationLabel, useReferralLocations } from '../../resources/referral
 import { formatCounterReferralDate } from '../../resources/counter-referrals.resource';
 import {
   type CounterReferralFollowUpRecord,
+  FOLLOW_UP_PRIORITY_OPTIONS,
   filterFollowUps,
   getFollowUpCode,
   getFollowUpCounterReferralCode,
   getFollowUpDepartment,
   getFollowUpPatientName,
+  getFollowUpPriorityLabel,
+  getFollowUpPriorityTagProps,
   getFollowUpStatusDisplay,
   partitionFollowUps,
   useCounterReferralFollowUps,
 } from '../../resources/counter-referral-followups.resource';
+import { countUnreadRecords, isRecordUnread, useSeenRecordKeys } from '../../resources/seen-records.resource';
 import styles from './counter-referrals-page.scss';
 
 type ActiveTab = 'sent' | 'received';
@@ -50,15 +54,18 @@ export const FollowUpRecordsSection: React.FC = () => {
   const [draftSearch, setDraftSearch] = useState<string>('');
   const [draftStatus, setDraftStatus] = useState<string>('');
   const [draftDepartment, setDraftDepartment] = useState<string>('');
+  const [draftPriority, setDraftPriority] = useState<string>('');
 
   const [appliedFilters, setAppliedFilters] = useState<{
     searchQuery: string;
     status: string;
     department: string;
+    priority: string;
   }>({
     searchQuery: '',
     status: '',
     department: '',
+    priority: '',
   });
 
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -75,6 +82,13 @@ export const FollowUpRecordsSection: React.FC = () => {
   const { sent: sentRecords, received: receivedRecords } = useMemo(
     () => partitionFollowUps(followUps, sessionContext),
     [followUps, sessionContext],
+  );
+
+  const seenKeys = useSeenRecordKeys(session?.user?.uuid ?? null);
+  const unreadSentCount = useMemo(() => countUnreadRecords(sentRecords, seenKeys), [sentRecords, seenKeys]);
+  const unreadReceivedCount = useMemo(
+    () => countUnreadRecords(receivedRecords, seenKeys),
+    [receivedRecords, seenKeys],
   );
 
   const isReceivedTab = activeTab === 'received';
@@ -113,7 +127,7 @@ export const FollowUpRecordsSection: React.FC = () => {
 
   const openDetailsPage = useCallback(
     (uuid: string) => {
-      const query = isReceivedTab ? '?tab=received' : '';
+      const query = isReceivedTab ? '?tab=received' : '?tab=sent';
       navigate(`/counter-referrals/follow-ups/${encodeURIComponent(uuid)}${query}`);
     },
     [isReceivedTab, navigate],
@@ -133,10 +147,11 @@ export const FollowUpRecordsSection: React.FC = () => {
         searchQuery: draftSearch,
         status: draftStatus,
         department: draftDepartment,
+        priority: draftPriority,
       });
       setCurrentPage(1);
     },
-    [draftSearch, draftStatus, draftDepartment],
+    [draftSearch, draftStatus, draftDepartment, draftPriority],
   );
 
   const handleSearchChange = useCallback((value: string) => {
@@ -157,17 +172,27 @@ export const FollowUpRecordsSection: React.FC = () => {
     setCurrentPage(1);
   }, []);
 
+  const handlePriorityChange = useCallback((value: string) => {
+    setDraftPriority(value);
+    setAppliedFilters((prev) => ({ ...prev, priority: value }));
+    setCurrentPage(1);
+  }, []);
+
   const headers = useMemo(
     () => [
       { key: 'followUpId', header: t('followUpIdColumn', 'Follow-up ID') },
       { key: 'counterReferral', header: t('counterReferralColumn', 'Counter-Referral') },
       { key: 'patient', header: t('patientColumn', 'Patient') },
       { key: 'department', header: t('departmentColumn', 'Department') },
-      { key: 'dateSent', header: t('dateSentColumn', 'Date Sent') },
+      { key: 'priority', header: t('priority', 'Priority') },
+      {
+        key: 'dateSent',
+        header: isReceivedTab ? t('dateReceivedColumn', 'Date Received') : t('dateSentColumn', 'Date Sent'),
+      },
       { key: 'status', header: t('statusColumn', 'Status') },
       { key: 'actions', header: t('actionsColumn', 'Actions') },
     ],
-    [t],
+    [isReceivedTab, t],
   );
 
   const tableRows = useMemo(
@@ -178,10 +203,11 @@ export const FollowUpRecordsSection: React.FC = () => {
         counterReferral: getFollowUpCounterReferralCode(record),
         patient: getFollowUpPatientName(record),
         department: getFollowUpDepartment(record, isReceivedTab),
+        priority: getFollowUpPriorityLabel(record.priority, t),
         dateSent: formatCounterReferralDate(record.dateSent),
         status: record.status,
       })),
-    [paginatedRecords, isReceivedTab],
+    [paginatedRecords, isReceivedTab, t],
   );
 
   const recordMap = useMemo(() => {
@@ -222,7 +248,7 @@ export const FollowUpRecordsSection: React.FC = () => {
           className={classNames(styles.tabButton, { [styles.tabButtonActive]: activeTab === 'sent' })}
           onClick={() => handleTabChange('sent')}
         >
-          {t('sentFollowUpsTabCount', 'Sent Follow-ups ({{count}})', { count: sentRecords.length })}
+          {t('sentFollowUpsTabCount', 'Sent Follow-ups ({{count}})', { count: unreadSentCount })}
         </button>
         <button
           type="button"
@@ -231,11 +257,11 @@ export const FollowUpRecordsSection: React.FC = () => {
           className={classNames(styles.tabButton, { [styles.tabButtonActive]: activeTab === 'received' })}
           onClick={() => handleTabChange('received')}
         >
-          {t('receivedFollowUpsTabCount', 'Received Follow-ups ({{count}})', { count: receivedRecords.length })}
+          {t('receivedFollowUpsTabCount', 'Received Follow-ups ({{count}})', { count: unreadReceivedCount })}
         </button>
       </div>
 
-      <form className={styles.filterRow} onSubmit={handleApplyFilters}>
+      <form className={styles.filterRowFollowUp} onSubmit={handleApplyFilters}>
         <Search
           id="follow-up-search"
           labelText={t('searchFollowUps', 'Search by follow-up ID, counter-referral, or patient')}
@@ -274,13 +300,27 @@ export const FollowUpRecordsSection: React.FC = () => {
           ))}
         </Select>
 
+        <Select
+          id="follow-up-priority-filter"
+          labelText=""
+          hideLabel
+          size="md"
+          value={draftPriority}
+          onChange={(e) => handlePriorityChange(e.target.value)}
+        >
+          <SelectItem value="" text={t('allPriorities', 'All priorities')} />
+          {FOLLOW_UP_PRIORITY_OPTIONS.map((option) => (
+            <SelectItem key={option.value} value={option.value} text={t(option.labelKey, option.defaultLabel)} />
+          ))}
+        </Select>
+
         <Button kind="tertiary" size="md" type="submit">
           {t('filterButton', 'Filter')}
         </Button>
       </form>
 
       {isLoading ? (
-        <DataTableSkeleton showHeader={false} showToolbar={false} rowCount={3} columnCount={7} />
+        <DataTableSkeleton showHeader={false} showToolbar={false} rowCount={3} columnCount={8} />
       ) : (
         <div className={styles.tableWrapper}>
           <DataTable rows={tableRows} headers={headers} isSortable>
@@ -308,6 +348,10 @@ export const FollowUpRecordsSection: React.FC = () => {
                     ) : (
                       rows.map((row) => {
                         const record = recordMap.get(row.id);
+                        const unread = record ? isRecordUnread(seenKeys, record.uuid, record.status) : false;
+                        const priorityProps = record
+                          ? getFollowUpPriorityTagProps(record.priority, t)
+                          : { type: 'gray' as const, label: t('urgencyRoutine', 'Routine') };
                         const statusMeta = record
                           ? getFollowUpStatusDisplay(record.status, isReceivedTab, t)
                           : {
@@ -315,19 +359,35 @@ export const FollowUpRecordsSection: React.FC = () => {
                               label: t('followUpStatusPendingResponse', 'Pending Response'),
                             };
                         return (
-                          <TableRow {...getRowProps({ row })} key={row.id}>
+                          <TableRow
+                            {...getRowProps({ row })}
+                            key={row.id}
+                            className={unread ? styles.unreadRow : undefined}
+                          >
                             <TableCell>
-                              <button
-                                type="button"
-                                className={styles.referralIdButton}
-                                onClick={() => record && openDetailsPage(record.uuid)}
-                              >
-                                {record ? getFollowUpCode(record) : row.id}
-                              </button>
+                              <div className={styles.idCellContent}>
+                                {unread && (
+                                  <span
+                                    className={styles.unreadDot}
+                                    title={t('unreadRecord', 'Unread')}
+                                    aria-label={t('unreadRecord', 'Unread')}
+                                  />
+                                )}
+                                <button
+                                  type="button"
+                                  className={styles.referralIdButton}
+                                  onClick={() => record && openDetailsPage(record.uuid)}
+                                >
+                                  {record ? getFollowUpCode(record) : row.id}
+                                </button>
+                              </div>
                             </TableCell>
                             <TableCell>{record ? getFollowUpCounterReferralCode(record) : '—'}</TableCell>
                             <TableCell>{record ? getFollowUpPatientName(record) : '—'}</TableCell>
                             <TableCell>{record ? getFollowUpDepartment(record, isReceivedTab) : '—'}</TableCell>
+                            <TableCell>
+                              <Tag type={priorityProps.type}>{priorityProps.label}</Tag>
+                            </TableCell>
                             <TableCell>{record ? formatCounterReferralDate(record.dateSent) : '—'}</TableCell>
                             <TableCell>
                               <Tag type={statusMeta.tagType}>{statusMeta.label}</Tag>

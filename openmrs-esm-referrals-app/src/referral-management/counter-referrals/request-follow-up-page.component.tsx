@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import classNames from 'classnames';
-import { Button, Checkbox, DataTableSkeleton, InlineNotification, Select, SelectItem, TextArea, TextInput } from '@carbon/react';
+import { Button, Checkbox, DataTableSkeleton, InlineNotification, Select, SelectItem, TextArea } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { showSnackbar, useSession } from '@openmrs/esm-framework';
-import { getLocationLabel, useReferralLocations } from '../../resources/referral-providers.resource';
 import {
-  ACKNOWLEDGEMENT_NEXT_STEPS,
   FEEDBACK_REVIEW_CHECKLIST_ITEMS,
   formatCounterReferralDate,
   formatCounterReferralDateTime,
@@ -18,7 +16,11 @@ import {
   getSendingClinicianName,
   useCounterReferral,
 } from '../../resources/counter-referrals.resource';
-import { createCounterReferralFollowUp } from '../../resources/counter-referral-followups.resource';
+import {
+  createCounterReferralFollowUp,
+  FOLLOW_UP_PRIORITY_OPTIONS,
+  type FollowUpPriority,
+} from '../../resources/counter-referral-followups.resource';
 import styles from './acknowledge-counter-referral-page.scss';
 
 export const RequestFollowUpPage: React.FC = () => {
@@ -27,7 +29,6 @@ export const RequestFollowUpPage: React.FC = () => {
   const session = useSession();
   const { uuid } = useParams<{ uuid: string }>();
   const { record, error, isLoading } = useCounterReferral(uuid);
-  const { locations } = useReferralLocations();
 
   const [checkedItems, setCheckedItems] = useState<Array<string>>([
     'clinicalFindings',
@@ -35,18 +36,13 @@ export const RequestFollowUpPage: React.FC = () => {
     'followUpPlan',
   ]);
   const [followUpNotes, setFollowUpNotes] = useState<string>('');
-  const [nextStep, setNextStep] = useState<string>('SCHEDULE_FOLLOW_UP');
-  const [followUpRequired, setFollowUpRequired] = useState<boolean>(true);
-  const [targetLocationUuid, setTargetLocationUuid] = useState<string>('');
-  const [recommendedPeriod, setRecommendedPeriod] = useState<string>('');
+  const [priority, setPriority] = useState<FollowUpPriority>('ROUTINE');
   const [initializedForUuid, setInitializedForUuid] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
 
   useEffect(() => {
     if (record && initializedForUuid !== record.uuid) {
-      setTargetLocationUuid(record.sendingLocation?.uuid || record.referralOrderSummary?.referredToLocationUuid || '');
-      setRecommendedPeriod(record.recommendedFollowUpPeriod || '');
       if (record.reviewNotes) {
         setFollowUpNotes(record.reviewNotes);
       }
@@ -81,13 +77,12 @@ export const RequestFollowUpPage: React.FC = () => {
         referralOrder: record.referralOrder?.uuid,
         patient: patientUuid,
         sendingLocation: session?.sessionLocation?.uuid || record.receivingLocation?.uuid || undefined,
-        receivingLocation: targetLocationUuid || record.sendingLocation?.uuid || undefined,
+        receivingLocation:
+          record.sendingLocation?.uuid || record.referralOrderSummary?.referredToLocationUuid || undefined,
         receivingProvider: record.sendingProvider?.uuid || undefined,
         reviewedChecklist: checkedItems.join(','),
         followUpNotes: followUpNotes.trim() || undefined,
-        nextStep: nextStep || undefined,
-        followUpRequired,
-        recommendedPeriod: recommendedPeriod.trim() || undefined,
+        priority,
         status: 'REQUESTED',
       });
 
@@ -106,18 +101,7 @@ export const RequestFollowUpPage: React.FC = () => {
     } finally {
       setIsSubmitting(false);
     }
-  }, [
-    record,
-    session?.sessionLocation?.uuid,
-    targetLocationUuid,
-    checkedItems,
-    followUpNotes,
-    nextStep,
-    followUpRequired,
-    recommendedPeriod,
-    navigate,
-    t,
-  ]);
+  }, [record, session?.sessionLocation?.uuid, checkedItems, followUpNotes, priority, navigate, t]);
 
   if (isLoading) {
     return (
@@ -287,7 +271,7 @@ export const RequestFollowUpPage: React.FC = () => {
             <div className={styles.cardHeader}>
               <h2 className={styles.cardTitle}>{t('followUpDetailsTitle', 'Follow-up Details')}</h2>
               <p className={styles.cardSubtitle}>
-                {t('followUpDetailsSubtitle', 'Specify the follow-up request details, receiving team, and next steps.')}
+                {t('followUpDetailsPrioritySubtitle', 'Add follow-up notes and select the request priority.')}
               </p>
             </div>
 
@@ -312,61 +296,16 @@ export const RequestFollowUpPage: React.FC = () => {
               />
             </div>
 
-            <div className={styles.nextStepRow}>
-              <Select
-                id="follow-up-next-step"
-                labelText={t('nextStepLabel', 'Next step')}
-                value={nextStep}
-                onChange={(event) => setNextStep(event.target.value)}
-              >
-                <SelectItem value="" text={t('selectNextStepPlaceholder', 'Select a next step')} />
-                {ACKNOWLEDGEMENT_NEXT_STEPS.map((option) => (
-                  <SelectItem key={option.value} value={option.value} text={t(option.labelKey, option.defaultLabel)} />
-                ))}
-              </Select>
-
-              <div className={styles.toggleGroup}>
-                <span className={styles.fieldLabel}>{t('followUpRequiredLabel', 'Follow-up required?')}</span>
-                <div className={styles.toggleButtons}>
-                  <button
-                    type="button"
-                    className={classNames(styles.toggleOption, followUpRequired && styles.toggleOptionActive)}
-                    onClick={() => setFollowUpRequired(true)}
-                  >
-                    {t('yes', 'Yes')}
-                  </button>
-                  <button
-                    type="button"
-                    className={classNames(styles.toggleOption, !followUpRequired && styles.toggleOptionActive)}
-                    onClick={() => setFollowUpRequired(false)}
-                  >
-                    {t('no', 'No')}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.nextStepRow}>
-              <Select
-                id="follow-up-target-department"
-                labelText={t('receivingDepartmentLabel', 'Receiving Department')}
-                value={targetLocationUuid}
-                onChange={(event) => setTargetLocationUuid(event.target.value)}
-              >
-                <SelectItem value="" text={t('selectDepartmentOptional', 'Select department...')} />
-                {locations.map((loc) => (
-                  <SelectItem key={loc.uuid} value={loc.uuid} text={getLocationLabel(loc)} />
-                ))}
-              </Select>
-
-              <TextInput
-                id="follow-up-recommended-period"
-                labelText={t('recommendedFollowUpLabel', 'Recommended Follow-up')}
-                placeholder={t('recommendedFollowUpPlaceholder', 'e.g. 2 weeks')}
-                value={recommendedPeriod}
-                onChange={(event) => setRecommendedPeriod(event.target.value)}
-              />
-            </div>
+            <Select
+              id="follow-up-priority"
+              labelText={t('priority', 'Priority')}
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as FollowUpPriority)}
+            >
+              {FOLLOW_UP_PRIORITY_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value} text={t(option.labelKey, option.defaultLabel)} />
+              ))}
+            </Select>
           </section>
         </div>
 
@@ -385,7 +324,11 @@ export const RequestFollowUpPage: React.FC = () => {
               <div className={styles.clinicianMeta}>
                 <span className={styles.clinicianName}>{sendingClinician}</span>
                 <span className={styles.clinicianDetail}>{department}</span>
-                <span className={styles.clinicianDetail}>{facilityName}</span>
+                {facilityName &&
+                  facilityName !== '—' &&
+                  facilityName.trim().toLowerCase() !== department.trim().toLowerCase() && (
+                    <span className={styles.clinicianDetail}>{facilityName}</span>
+                  )}
               </div>
             </div>
           </section>
