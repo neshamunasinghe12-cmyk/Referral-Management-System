@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-mapping PUBLIC
+    "-//Hibernate/Hibernate Mapping DTD 3.0//EN"
+    "http://www.hibernate.org/dtd/hibernate-mapping-3.0.dtd">
+<hibernate-mapping default-access="field">
+  <class name="org.openmrs.module.referrals.api.model.ReferralMessage" table="referral_message" mutable="false">
+    <id name="id" type="java.lang.Integer" column="message_id">
+      <generator class="native" />
+    </id>
+    <property name="uuid" access="property" length="38" not-null="true" unique="true" />
+    <many-to-one name="referralOrder" class="org.openmrs.Order" column="referral_order_id" not-null="true" />
+    <many-to-one name="sender" class="org.openmrs.Provider" column="sender_id" not-null="true" />
+    <many-to-one name="recipient" class="org.openmrs.Provider" column="recipient_id" not-null="true" />
+    <many-to-one name="creator" class="org.openmrs.User" column="creator" not-null="true" />
+    <property name="dateCreated" type="java.util.Date" column="date_created" not-null="true" />
+    <property name="body" type="text" not-null="true" />
+    <property name="fileName" column="file_name" length="120" />
+    <property name="fileContent" column="file_content" type="binary" length="1048576" />
+  </class>
+</hibernate-mapping>

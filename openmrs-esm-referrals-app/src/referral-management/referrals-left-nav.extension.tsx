@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import classNames from 'classnames';
 import { useTranslation } from 'react-i18next';
 import { BrowserRouter, useLocation } from 'react-router-dom';
+import { useReferralInbox } from '../resources/referral-conversations.resource';
 import { ConfigurableLink } from '@openmrs/esm-framework';
 
 interface NavItem {
@@ -15,6 +16,8 @@ interface NavItem {
 const ReferralsLeftNavContent: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
+  const { unread, unreadThreads } = useReferralInbox();
+  const counts = { messages: unreadThreads.size, notifications: unread.length };
 
   const basePath = `${window.getOpenmrsSpaBase()}referrals`;
   const relativePath = location.pathname.startsWith(basePath)
@@ -72,6 +75,7 @@ const ReferralsLeftNavContent: React.FC = () => {
   return (
     <>
       {items.map((item) => {
+        const count = counts[item.key];
         const isActive = item.matchPaths.some((p) =>
           p === '/' ? relativePath === '/' || relativePath === '' : relativePath.startsWith(p),
         );
@@ -83,7 +87,7 @@ const ReferralsLeftNavContent: React.FC = () => {
               'active-left-nav-link': isActive,
             })}
           >
-            {t(item.labelKey, item.labelDefault)}
+            {t(item.labelKey, item.labelDefault)}{count ? ` (${count})` : ''}
           </ConfigurableLink>
         );
       })}

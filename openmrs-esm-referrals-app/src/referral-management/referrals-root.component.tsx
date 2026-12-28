@@ -15,6 +15,8 @@ import CounterReferralAcknowledgedPage from './counter-referrals/counter-referra
 import RequestFollowUpPage from './counter-referrals/request-follow-up-page.component';
 import FollowUpSubmittedPage from './counter-referrals/follow-up-submitted-page.component';
 import FollowUpDetailsPage from './counter-referrals/follow-up-details-page.component';
+import MessagesPage from './communication/messages-page.component';
+import NotificationsPage from './communication/notifications-page.component';
 import styles from './referrals-root.scss';
 
 interface SectionPlaceholderProps {
@@ -71,24 +73,8 @@ export const ReferralsRoot: React.FC = () => {
             <Route path="/counter-referrals/:uuid/follow-up" element={<RequestFollowUpPage />} />
             <Route path="/counter-referrals/follow-ups/:followUpUuid/submitted" element={<FollowUpSubmittedPage />} />
             <Route path="/counter-referrals/follow-ups/:followUpUuid" element={<FollowUpDetailsPage />} />
-            <Route
-              path="/messages"
-              element={
-                <SectionPlaceholder
-                  title={t('referralMessages', 'Messages')}
-                  description={t('sectionReadyHint', 'This referral section will be implemented next.')}
-                />
-              }
-            />
-            <Route
-              path="/notifications"
-              element={
-                <SectionPlaceholder
-                  title={t('referralNotifications', 'Notifications')}
-                  description={t('sectionReadyHint', 'This referral section will be implemented next.')}
-                />
-              }
-            />
+            <Route path="/messages/:uuid?" element={<MessagesPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route
               path="/analytics"
               element={
