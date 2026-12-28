@@ -49,7 +49,7 @@ export const AddReferralOrderWorkspace: React.FC<AddReferralOrderWorkspaceProps>
 }) => {
   const { t } = useTranslation();
   const patient = groupProps?.patient ?? directPatient;
-  const visitContext = groupProps?.visitContext ?? null;
+  const visitContext = groupProps?.activeVisit ?? null;
   const order = workspaceProps?.order ?? directOrder;
 
   const { orders, setOrders } = useOrderBasket<ReferralOrderBasketItem>(
