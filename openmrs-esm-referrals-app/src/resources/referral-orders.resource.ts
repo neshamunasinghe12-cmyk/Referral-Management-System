@@ -25,6 +25,10 @@ export interface ReferralOrderSummary {
   clinicalHistory?: string | null;
   fulfillerStatus?: ReferralFulfillerStatus;
   fulfillerComment?: string | null;
+  auditInfo?: {
+    dateCreated?: string | null;
+    dateChanged?: string | null;
+  } | null;
   patient?: {
     uuid: string;
     display?: string;
@@ -69,14 +73,15 @@ interface ReferralOrdersResponse {
 }
 
 const REFERRAL_ORDER_CUSTOM_REP =
-  'custom:(uuid,orderNumber,action,urgency,dateActivated,scheduledDate,dateStopped,orderReasonNonCoded,instructions,clinicalHistory,fulfillerStatus,fulfillerComment,patient:(uuid,display,person:(display,gender,birthdate)),orderer:(uuid,display,person:(display)),referredToProvider:(uuid,display,person:(display)),referredToLocation:(uuid,display),encounter:(uuid,display,visit:(uuid,visitType:(uuid,display),startDatetime,stopDatetime),location:(uuid,display)))';
+  'custom:(uuid,orderNumber,action,urgency,dateActivated,scheduledDate,dateStopped,orderReasonNonCoded,instructions,clinicalHistory,fulfillerStatus,fulfillerComment,auditInfo:(dateCreated,dateChanged),patient:(uuid,display,person:(display,gender,birthdate)),orderer:(uuid,display,person:(display)),referredToProvider:(uuid,display,person:(display)),referredToLocation:(uuid,display),encounter:(uuid,display,visit:(uuid,visitType:(uuid,display),startDatetime,stopDatetime),location:(uuid,display)))';
 
 export function buildReferralOrdersUrl(limit = 100): string {
+  const safeLimit = Math.min(Math.max(1, limit), 100);
   const params = new URLSearchParams({
     orderTypes: REFERRAL_ORDER_TYPE_UUID,
     excludeDiscontinueOrders: 'true',
     v: REFERRAL_ORDER_CUSTOM_REP,
-    limit: String(limit),
+    limit: String(safeLimit),
   });
   return `${restBaseUrl}/order?${params.toString()}`;
 }
