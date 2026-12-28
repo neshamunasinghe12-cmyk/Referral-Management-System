@@ -13,9 +13,10 @@ import {
   TextInput,
 } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
-import { getPatientName, OpenmrsDatePicker, useLayoutType, useSession } from '@openmrs/esm-framework';
-import { priorityOptions, type OrderBasketItem, type OrderUrgency } from '@openmrs/esm-patient-common-lib';
+import { getPatientName, OpenmrsDatePicker, showSnackbar, useLayoutType, useSession } from '@openmrs/esm-framework';
+import { priorityOptions, useOrderBasket, type OrderBasketItem, type OrderUrgency } from '@openmrs/esm-patient-common-lib';
 import {
+  prepReferralOrderPostData,
   REFERRAL_ORDER_TYPE,
   REFERRAL_ORDER_TYPE_UUID,
   type ReferralOrderBasketItem,
@@ -55,6 +56,11 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
 
   const { locations, isLoading: isLoadingLocations } = useReferralLocations();
   const { referrals: patientReferrals } = usePatientReferralOrders(patient?.id, 100);
+  const { orders: basketOrders } = useOrderBasket<ReferralOrderBasketItem>(
+    patient,
+    REFERRAL_ORDER_TYPE_UUID,
+    prepReferralOrderPostData,
+  );
 
   const [selectedLocationUuid, setSelectedLocationUuid] = useState<string>(
     initialTemplate?.defaultDepartmentUuid ||
@@ -91,8 +97,9 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
     if (selectedLocationUuid) {
       if (locations.some((loc) => loc.uuid === selectedLocationUuid)) {
         setDepartmentWarning('');
+        return;
       }
-      return;
+      setSelectedLocationUuid('');
     }
 
     const preferredDepartment = initialTemplate?.defaultDepartmentName || existing?.destinationDepartmentName;
@@ -110,11 +117,13 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
           { department: preferredDepartment },
         ),
       );
-    }
-
-    const fallback = locations.find((loc) => getLocationLabel(loc) === 'Outpatient Clinic') || locations[0];
-    if (fallback) {
-      setSelectedLocationUuid(fallback.uuid);
+    } else if (selectedLocationUuid) {
+      setDepartmentWarning(
+        t(
+          'staleDepartmentWarning',
+          'The saved department for this template is no longer available. Please select a receiving department.',
+        ),
+      );
     }
   }, [
     locations,
@@ -202,11 +211,34 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
     setSelectedProvider(null);
   }, []);
 
+  const isDuplicateDepartment = useMemo(() => {
+    if (initialOrder || !selectedLocationUuid) {
+      return false;
+    }
+    const hasActiveReferral = patientReferrals.some(
+      (ref) =>
+        ref.fulfillerStatus !== 'COMPLETED' &&
+        ref.fulfillerStatus !== 'DECLINED' &&
+        ref.referredToLocation?.uuid === selectedLocationUuid,
+    );
+    const hasBasketReferral = basketOrders.some(
+      (item) =>
+        item.action !== 'DISCONTINUE' &&
+        (item.destinationDepartmentUuid === selectedLocationUuid ||
+          item.destinationLocationUuid === selectedLocationUuid),
+    );
+    return hasActiveReferral || hasBasketReferral;
+  }, [initialOrder, selectedLocationUuid, patientReferrals, basketOrders]);
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
       setSubmitted(true);
       setSaveTemplateError('');
+
+      if (isLoadingLocations || isLoadingProviders || isDuplicateDepartment) {
+        return;
+      }
 
       if (!selectedLocationUuid || !selectedProvider || !clinicalReason.trim()) {
         return;
@@ -236,11 +268,14 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             clinicalNotesTemplate: clinicalNotes,
           });
         } catch {
-          setSaveTemplateError(
-            t('saveTemplateFailed', 'Failed to save custom template to database. Please try again.'),
-          );
-          setIsSubmitting(false);
-          return;
+          showSnackbar({
+            title: t('saveTemplateErrorTitle', 'Template error'),
+            subtitle: t(
+              'saveTemplatePartialWarning',
+              'Failed to save custom template, but your referral order was added to the basket.',
+            ),
+            kind: 'error',
+          });
         }
         setIsSubmitting(false);
       }
@@ -290,6 +325,9 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
       initialVisit,
       initialTemplate,
       initialOrder,
+      isLoadingLocations,
+      isLoadingProviders,
+      isDuplicateDepartment,
       onSaveOrderToBasket,
       t,
     ],
@@ -350,20 +388,13 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
             )}
           </Select>
 
-          {!initialOrder &&
-            Boolean(selectedLocationUuid) &&
-            patientReferrals.some(
-              (ref) =>
-                ref.fulfillerStatus !== 'COMPLETED' &&
-                ref.fulfillerStatus !== 'DECLINED' &&
-                ref.referredToLocation?.uuid === selectedLocationUuid,
-            ) && (
+          {isDuplicateDepartment && (
               <InlineNotification
-                kind="warning"
+                kind="error"
                 title={t('alreadyReferredTitle', 'Active referral exists')}
                 subtitle={t(
-                  'alreadyReferredWarning',
-                  'This patient already has an active referral to this department.',
+                  'duplicateReferralBlockedError',
+                  'This patient already has an active or queued referral to this department. Modify or cancel the existing referral instead.',
                 )}
                 lowContrast
                 hideCloseButton
@@ -473,7 +504,13 @@ export const ReferralOrderForm: React.FC<ReferralOrderFormProps> = ({
           {t('discard', 'Discard')}
         </Button>
 
-        <Button className={styles.button} kind="primary" size="xl" type="submit" disabled={isSubmitting}>
+        <Button
+          className={styles.button}
+          kind="primary"
+          size="xl"
+          type="submit"
+          disabled={isSubmitting || isLoadingLocations || isLoadingProviders}
+        >
           {isSubmitting ? t('saving', 'Saving...') : t('saveOrder', 'Save order')}
         </Button>
       </ButtonSet>

@@ -33,7 +33,7 @@ export const HOSPITAL_STANDARD_TEMPLATES: Array<ReferralTemplate> = [
     specialty: 'General',
     isCustom: false,
     defaultUrgency: 'ROUTINE',
-    defaultDepartmentName: 'General Outpatient Department (OPD)',
+    defaultDepartmentName: '',
     clinicalNotesTemplate: '',
   },
   {
