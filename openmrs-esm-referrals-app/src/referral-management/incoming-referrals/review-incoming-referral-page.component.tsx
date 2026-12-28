@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import {
   Button,
+  Checkbox,
   DataTableSkeleton,
   Dropdown,
   InlineNotification,
@@ -153,7 +154,9 @@ export const ReviewIncomingReferralPage: React.FC = () => {
           title:
             targetStatus === 'RECEIVED'
               ? t('referralAcceptedSuccess', 'Referral accepted')
-              : t('referralRejectedSuccess', 'Referral rejected'),
+              : targetStatus === 'COMPLETED'
+                ? t('referralCompletedSuccess', 'Referral marked as completed')
+                : t('referralRejectedSuccess', 'Referral rejected'),
           kind: 'success',
         });
       } catch (err: any) {
@@ -404,7 +407,7 @@ export const ReviewIncomingReferralPage: React.FC = () => {
                 kind="primary"
                 size="md"
                 className={styles.fullWidthBtn}
-                disabled={isSubmitting}
+                disabled={isSubmitting || statusKey === 'accepted' || statusKey === 'completed'}
                 onClick={() => void handleDecision('RECEIVED')}
               >
                 {`✓ ${t('acceptReferralButton', 'Accept Referral')}`}
@@ -414,12 +417,37 @@ export const ReviewIncomingReferralPage: React.FC = () => {
                 kind="tertiary"
                 size="md"
                 className={styles.rejectButton}
-                disabled={isSubmitting}
+                disabled={isSubmitting || statusKey === 'rejected' || statusKey === 'completed'}
                 onClick={() => void handleDecision('DECLINED')}
               >
                 {`× ${t('rejectReferralButton', 'Reject Referral')}`}
               </Button>
             </div>
+
+            {(statusKey === 'accepted' || statusKey === 'inProgress' || statusKey === 'completed') && (
+              <div
+                className={classNames(styles.completionBox, {
+                  [styles.completionBoxDone]: statusKey === 'completed',
+                })}
+              >
+                <Checkbox
+                  id="mark-referral-completed"
+                  labelText={t('markAsCompleted', 'Mark as completed')}
+                  checked={statusKey === 'completed'}
+                  disabled={isSubmitting || statusKey === 'completed'}
+                  onChange={(_event, { checked }) => {
+                    if (checked && statusKey !== 'completed') {
+                      void handleDecision('COMPLETED');
+                    }
+                  }}
+                />
+                <p className={styles.completionHint}>
+                  {statusKey === 'completed'
+                    ? t('referralCompletedHint', 'This referral has been marked as completed.')
+                    : t('markAsCompletedHint', 'Tick once the consultation or referral service has been completed.')}
+                </p>
+              </div>
+            )}
 
             <div className={styles.metaItem}>
               <span className={styles.metaLabel}>{t('assignClinicianUpper', 'ASSIGN CLINICIAN')}</span>
@@ -497,7 +525,7 @@ export const ReviewIncomingReferralPage: React.FC = () => {
                         : statusKey === 'inProgress'
                           ? t('statusInProgress', 'In progress')
                           : statusKey === 'completed'
-                            ? t('statusCompleted', 'Completed')
+                            ? t('historyReferralCompletedTitle', 'Referral Completed')
                             : t('historyAwaitingReviewTitle', 'Awaiting Review')}
                   </p>
                   <p className={styles.timelineDate}>{receivedDate}</p>
@@ -506,7 +534,11 @@ export const ReviewIncomingReferralPage: React.FC = () => {
                       ? t('historyReferralAcceptedDesc', 'Accepted by the receiving team.')
                       : statusKey === 'rejected'
                         ? t('historyReferralRejectedDesc', 'Rejected by the receiving team.')
-                        : t('historyAwaitingReviewDesc', 'Pending review by the receiving team.')}
+                        : statusKey === 'inProgress'
+                          ? t('historyReferralInProgressDesc', 'Currently being handled by the receiving team.')
+                          : statusKey === 'completed'
+                            ? t('historyReferralCompletedDesc', 'Completed by the receiving team.')
+                            : t('historyAwaitingReviewDesc', 'Pending review by the receiving team.')}
                   </p>
                   {parsedComment.notes && <p className={styles.timelineDesc}>{parsedComment.notes}</p>}
                 </div>

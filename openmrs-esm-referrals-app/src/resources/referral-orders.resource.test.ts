@@ -33,6 +33,7 @@ describe('referral-orders.resource', () => {
     expect(url).toContain(`orderTypes=${REFERRAL_ORDER_TYPE_UUID}`);
     expect(url).toContain('excludeDiscontinueOrders=true');
     expect(url).toContain('limit=50');
+    expect(buildReferralOrdersUrl(200)).toContain('limit=100');
     expect(buildReferralOrderUrl('order-123')).toContain('/ws/rest/v1/order/order-123?');
   });
 

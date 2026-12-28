@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import classNames from 'classnames';
 import {
   Button,
+  Checkbox,
   ComboBox,
   DataTable,
   DataTableSkeleton,
@@ -20,14 +21,17 @@ import {
 } from '@carbon/react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { AddIcon, formatDate, navigate as spaNavigate, parseDate } from '@openmrs/esm-framework';
+import { useSWRConfig } from 'swr';
+import { AddIcon, formatDate, navigate as spaNavigate, parseDate, showSnackbar } from '@openmrs/esm-framework';
 import {
+  buildReferralOrderUrl,
   computeIncomingReferralMetrics,
   getIncomingReferralStatusKey,
   getReferralPatientIdentifier,
   getReferralPatientName,
   getReferralProviderName,
   type ReferralOrderSummary,
+  updateReferralOrderFulfillerDetails,
   useReferralOrders,
 } from '../../resources/referral-orders.resource';
 import { getLocationLabel, useReferralLocations } from '../../resources/referral-providers.resource';
@@ -86,14 +90,17 @@ function getPriorityLabel(urgency: string | undefined, t: (key: string, fallback
 export const IncomingReferralsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { mutate: globalMutate } = useSWRConfig();
 
-  const { referrals, error, isLoading } = useReferralOrders(100);
+  const { referrals, error, isLoading, mutate } = useReferralOrders(100);
   const { locations } = useReferralLocations();
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [departmentFilter, setDepartmentFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
+  const [completingUuid, setCompletingUuid] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string>('');
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [patientQuery, setPatientQuery] = useState<string>('');
@@ -177,6 +184,33 @@ export const IncomingReferralsPage: React.FC = () => {
     setIsCreateModalOpen(false);
     spaNavigate({ to: `${window.getOpenmrsSpaBase()}patient/${selectedPatient.uuid}/chart/orders` });
   }, [selectedPatient]);
+
+  const handleMarkCompleted = useCallback(
+    async (order: ReferralOrderSummary) => {
+      if (!order.uuid) {
+        return;
+      }
+      setCompletingUuid(order.uuid);
+      setActionError('');
+      try {
+        await updateReferralOrderFulfillerDetails(order.uuid, 'COMPLETED', order.fulfillerComment ?? undefined);
+        await Promise.all([mutate(), globalMutate(buildReferralOrderUrl(order.uuid))]);
+        showSnackbar({
+          title: t('referralCompletedSuccess', 'Referral marked as completed'),
+          kind: 'success',
+        });
+      } catch (err: any) {
+        const message =
+          err?.responseBody?.error?.message ||
+          err?.message ||
+          t('referralDecisionUpdateFailed', 'Unable to update referral status. Please try again.');
+        setActionError(message);
+      } finally {
+        setCompletingUuid(null);
+      }
+    },
+    [mutate, globalMutate, t],
+  );
 
   const headers = useMemo(
     () => [
@@ -339,6 +373,16 @@ export const IncomingReferralsPage: React.FC = () => {
           />
         )}
 
+        {actionError && (
+          <InlineNotification
+            kind="error"
+            lowContrast
+            title={t('error', 'Error')}
+            subtitle={actionError}
+            onCloseButtonClick={() => setActionError('')}
+          />
+        )}
+
         {isLoading ? (
           <DataTableSkeleton columnCount={headers.length} rowCount={5} showHeader={false} showToolbar={false} />
         ) : (
@@ -398,9 +442,32 @@ export const IncomingReferralsPage: React.FC = () => {
                                 </span>
                               </TableCell>
                               <TableCell>
-                                <Button kind="tertiary" size="sm" onClick={() => handleOpenReview(order.uuid)}>
-                                  {t('reviewAction', 'Review')}
-                                </Button>
+                                <div className={styles.actionsCell}>
+                                  <Button kind="tertiary" size="sm" onClick={() => handleOpenReview(order.uuid)}>
+                                    {t('reviewAction', 'Review')}
+                                  </Button>
+                                  {(statusKey === 'accepted' ||
+                                    statusKey === 'inProgress' ||
+                                    statusKey === 'completed') && (
+                                    <div className={styles.completeCheckboxWrap}>
+                                      <Checkbox
+                                        id={`mark-completed-${order.uuid}`}
+                                        labelText={
+                                          statusKey === 'completed'
+                                            ? t('statusCompleted', 'Completed')
+                                            : t('markAsCompleted', 'Mark as completed')
+                                        }
+                                        checked={statusKey === 'completed'}
+                                        disabled={statusKey === 'completed' || completingUuid === order.uuid}
+                                        onChange={(_event, { checked }) => {
+                                          if (checked && statusKey !== 'completed') {
+                                            void handleMarkCompleted(order);
+                                          }
+                                        }}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
                               </TableCell>
                             </TableRow>
                           );
