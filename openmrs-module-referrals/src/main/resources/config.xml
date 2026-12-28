@@ -7,6 +7,8 @@
   <activator>org.openmrs.module.referrals.ReferralsActivator</activator>
   <mappingFiles>
     ReferralTemplate.hbm.xml
+    CounterReferral.hbm.xml
+    CounterReferralFollowUp.hbm.xml
   </mappingFiles>
   <author>Team DevMatrix</author>
   <description>Referral Orders module (type=referralorder and doctor search via REST).</description>

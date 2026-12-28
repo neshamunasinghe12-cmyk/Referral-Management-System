@@ -36,17 +36,17 @@ const ReferralOrderActions: React.FC<ReferralOrderActionsProps> = ({ orderItem, 
 
   const groupProps: PatientWorkspaceGroupProps = useMemo(
     () => ({
-      showPatientBanner: 'tabletOnly',
       patient,
       patientUuid: patient?.id,
-      activeVisit: orderItem.encounter?.visit,
+      visitContext: orderItem.encounter?.visit,
+      mutateVisitContext: () => {},
     }),
     [patient, orderItem.encounter?.visit],
   );
 
   const windowProps = useMemo(
-    () => ({ patient, patientUuid: patient?.id, visitContext: orderItem.encounter?.visit }),
-    [patient, orderItem.encounter?.visit],
+    () => ({ encounterUuid: orderItem.encounter?.uuid ?? '' }),
+    [orderItem.encounter?.uuid],
   );
 
   const handleModifyOrder = useCallback(async () => {
