@@ -35,6 +35,23 @@
       "name": "referrals-left-nav",
       "component": "referralsLeftNav",
       "slot": "referrals-left-panel-slot"
+    },
+    {
+      "name": "patient-referrals-summary-link",
+      "component": "patientReferralsDashboardLink",
+      "slot": "patient-chart-dashboard-slot",
+      "order": 3,
+      "meta": {
+        "slot": "patient-chart-referrals-dashboard-slot",
+        "path": "Referrals",
+        "columns": 1,
+        "icon": "omrs-icon-movement"
+      }
+    },
+    {
+      "name": "patient-referrals-dashboard",
+      "component": "patientReferralsDashboard",
+      "slot": "patient-chart-referrals-dashboard-slot"
     }
   ],
   "workspaces2": [

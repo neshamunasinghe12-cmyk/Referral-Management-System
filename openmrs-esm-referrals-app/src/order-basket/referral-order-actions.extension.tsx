@@ -36,10 +36,10 @@ const ReferralOrderActions: React.FC<ReferralOrderActionsProps> = ({ orderItem, 
 
   const groupProps: PatientWorkspaceGroupProps = useMemo(
     () => ({
+      showPatientBanner: 'tabletOnly',
       patient,
       patientUuid: patient?.id,
-      visitContext: orderItem.encounter?.visit,
-      mutateVisitContext: () => {},
+      activeVisit: orderItem.encounter?.visit,
     }),
     [patient, orderItem.encounter?.visit],
   );
@@ -77,7 +77,7 @@ const ReferralOrderActions: React.FC<ReferralOrderActionsProps> = ({ orderItem, 
     launchWorkspace2('order-basket', {}, windowProps, groupProps);
   }, [orderItem, orders, setOrders, windowProps, groupProps]);
 
-  if (!patient || orderItem.fulfillerStatus === 'DECLINED') {
+  if (!patient || orderItem.fulfillerStatus === 'DECLINED' || orderItem.fulfillerStatus === 'COMPLETED') {
     return null;
   }
 
